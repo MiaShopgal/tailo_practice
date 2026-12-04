@@ -609,7 +609,7 @@ def parse_kangxuan(path: Path):
         for i, h in enumerate(hanjis):
             last = {
                 "book": book, "lesson": lesson, "lessonName": f"第{lesson}課",
-                "topic": f"{title}・{topic}" if topic else title,
+                "topic": f"{title}—{topic}" if topic else title,
                 "h": h, "s": roms[i] if i < len(roms) else (roms[0] if roms and len(hanjis) == 1 else ""),
                 "alt": word_alts[i] if word_alts else alts, "gloss": glosses[i] if glosses else gloss,
                 "example": "", "romTrusted": False,
