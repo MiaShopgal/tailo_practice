@@ -30,7 +30,10 @@ from xml.etree import ElementTree as ET
 
 import pandas as pd
 
-from build_tone_data import CITATION_TONES, a_sandhi_of, load_sandhi_overrides, parse_syllable, sandhi_of
+from build_tone_data import (
+    CITATION_TONES, a_sandhi_of, apply_exception, load_sandhi_exceptions, load_sandhi_overrides,
+    parse_syllable, sandhi_of,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "data" / "課本詞表"
@@ -843,9 +846,10 @@ def main():
 
 # ---------- 網站詞表 ----------
 
-def web_item(w, overrides):
+def web_item(w, overrides, exceptions):
     """轉成練習頁的題目格式（同 tone-syllables.js）；沒有音檔或拆不出音節的回傳 None。
-    雙音節、無輕聲的詞另外算前字變調（sd、rule），供「選音值」使用，人工檢查結果沿用 sandhi_overrides.csv。"""
+    雙音節、無輕聲的詞另外算前字變調（sd、rule），供「選音值」使用，人工檢查結果沿用 sandhi_overrides.csv，
+    變調例外詞（sandhi_exceptions.csv）前字讀本調並帶 ex。"""
     if not w.get("a") or not w["s"] or re.search(r"[，。,.!?]", w["h"] + w["s"]):
         return None
 
@@ -867,7 +871,9 @@ def web_item(w, overrides):
         (_, final1, tone1, _), (_, final2, _, _) = p
         rule = (a_sandhi_of if final2 == "a" and w["h"].endswith("仔") else sandhi_of)(tone1, final1)
         action, pitch, _ = overrides.get(w["a"], (None, None, ""))
-        if rule and action != "排除":
+        if rule and w["a"] in exceptions:
+            apply_exception(item, exceptions[w["a"]], tone1, rule)
+        elif rule and action != "排除":
             item.update(sd=pitch if action == "修改" else rule[0], rule=rule[1])
             if rule[1].startswith("仔前"):
                 item["ia"] = 1
@@ -987,12 +993,13 @@ def export_web(web_words):
     """輸出 website/data/lists/：index.js（各詞表的冊、課與題數）與每個詞表一個檔。只收有音檔的詞。"""
     WEB_OUT.mkdir(parents=True, exist_ok=True)
     overrides = load_sandhi_overrides()
+    exceptions = load_sandhi_exceptions()
     index = {"stages": WEB_STAGES, "lists": []}
     for meta in WEB_LISTS:
         items, seen = [], set()
         lessons = OrderedDict()
         for w in web_words.get(meta["id"], []):
-            item = web_item(w, overrides)
+            item = web_item(w, overrides, exceptions)
             # 同一個音檔可能對到同一個詞的不同寫法（例如 遐的 hia--ê、hia ê），台羅不同就都留著
             if not item or (item["k"], item["a"], item["s"]) in seen:
                 continue

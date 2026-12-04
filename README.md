@@ -49,7 +49,7 @@
 - **雙音節詞彙**：雙音節練習的題目（一般變調）
 - **仔前變調**：「仔」前面的音節照仔前變調規則變調的雙音節詞
 
-題庫由 `scripts/build_tone_data.py` 產生，輸出在 `website/data/`。雙音節變調可再套用 `data/sandhi_overrides.csv` 的人工檢查結果。
+題庫由 `scripts/build_tone_data.py` 產生，輸出在 `website/data/`。雙音節變調可再套用 `data/sandhi_overrides.csv` 的人工檢查結果；變調例外詞（例如主謂結構前字讀本調的「地動」）列在 `data/sandhi_exceptions.csv`，「例外」欄填類型（目前有「主謂」），選音值作答後會顯示該類型的註記。
 
 ### 課本詞表
 

@@ -133,6 +133,7 @@
     'pitch.correct': { zh: '正解', tai: '答案' },
     'pitch.yours': { zh: '你選', tai: '你揀' },
     'note.tone8': { zh: '第八調各地腔調不同，音檔以高降調為範例', tai: '第八調無仝所在腔口無仝，音檔以高降調做例' },
+    'note.exception.sv': { zh: '主謂結構的詞是變調規則的例外，前字讀本調', tai: '主謂構詞變調例外，頭前字讀本調' },
     'note.sandhi5': { zh: '第五調變調漳腔 5→7、泉腔 5→3，音檔以漳腔為範例', tai: '第五調變調漳腔 5→7、泉腔 5→3，音檔以漳腔做例' },
 
     'spell.noInitial': { zh: '無聲母', tai: '無聲母' },
@@ -155,8 +156,10 @@
     'pitch.wrong.second': { zh: '前字變調正確，後字不正確', tai: '頭前變調正確，後壁毋著' },
     'pitch.wrong.need': { zh: '前字要變調', tai: '頭前愛變調' },
     'pitch.wrong.first': { zh: '前字變調不正確', tai: '頭前變調毋著' },
+    'pitch.wrong.exception': { zh: '這個詞前字讀本調', tai: '這个詞頭前字讀本調' },
     'pitch.wrong.both': { zh: '前字和後字都不正確', tai: '頭前後壁攏毋著' },
     'pitch.meta.aSandhi': { zh: '前字仔前變調 {rule}', tai: '前字仔前變調 {rule}' },
+    'pitch.meta.exception': { zh: '前字讀本調，後字第 {n} 調', tai: '前字讀本調，後字第 {n} 調' },
     'pitch.meta.sandhi': { zh: '前字變調 {rule}，後字第 {n} 調', tai: '頭前變調 {rule}，後字是第 {n} 調' },
     'pitch.choice': { zh: '選項 {n}', tai: '選項 {n}' },
 
