@@ -1869,7 +1869,7 @@ ol.mark-order li::before {
 
 .wordlist-detail:empty { display: none; }
 
-.wordlist-detail::before { content: '·'; margin: 0 6px; }
+.wordlist-detail::before { content: ''; margin: 0 6px; }
 
 .wordlist-caret { flex: none; color: var(--muted); }
 
@@ -1977,6 +1977,18 @@ ol.mark-order li::before {
 }
 
 .wordlist-summary { margin: 0 0 10px; color: var(--ink-soft); font-size: 13px; text-align: center; }
+
+.wordlist-actions { display: flex; gap: 8px; }
+
+.wordlist-actions .btn { flex: 1 1 0; }
+
+.wordlist-actions .wordlist-share { flex: none; width: 52px; padding: 0; }
+
+.wordlist-share-ok { display: none; color: var(--primary); }
+
+.wordlist-share.is-copied .wordlist-share-link { display: none; }
+
+.wordlist-share.is-copied .wordlist-share-ok { display: block; }
 
 button.wordlist-option { color: var(--ink); }
 

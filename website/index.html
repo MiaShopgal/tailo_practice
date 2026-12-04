@@ -268,7 +268,13 @@
       <div id="wordListBody"></div>
       <div class="wordlist-footer">
         <p class="wordlist-summary" id="wordListSummary"></p>
-        <button class="btn btn-primary btn-block" id="wordListDone" type="button" data-i18n="wordlist.done">完成</button>
+        <div class="wordlist-actions">
+          <button class="btn btn-ghost wordlist-share" id="wordListShare" type="button" data-i18n-aria="wordlist.share" aria-label="複製連結">
+            <svg class="wordlist-share-link" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <svg class="wordlist-share-ok" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          </button>
+          <button class="btn btn-primary" id="wordListDone" type="button" data-i18n="wordlist.done">完成</button>
+        </div>
       </div>
     </div>
   </div>

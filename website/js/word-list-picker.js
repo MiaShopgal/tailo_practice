@@ -22,6 +22,7 @@
     body: document.getElementById('wordListBody'),
     summary: document.getElementById('wordListSummary'),
     done: document.getElementById('wordListDone'),
+    share: document.getElementById('wordListShare'),
   };
 
   let index = null;
@@ -79,7 +80,7 @@
     } else {
       detail = t(unitKey('wordlist.value.many', list), { n: picked.length });
     }
-    return { name: `${stageName(list.stage)}・${list.name}`, detail };
+    return { name: `${stageName(list.stage)} ${list.name}`, detail };
   }
 
   // ---------- 練習卡片：目前詞表在這項練習沒有題目時標示出來 ----------
@@ -197,6 +198,7 @@
       const none = draft.lessons.size === 0;
       el.summary.textContent = t(none ? 'wordlist.summary.none.pop' : 'wordlist.summary.pop');
       el.done.disabled = none;
+      el.share.disabled = none;
       return;
     }
     const map = lessonLookup(list);
@@ -206,6 +208,7 @@
       ? t(unitKey('wordlist.summary', list), { lessons: picked.length, n: words })
       : t(unitKey('wordlist.summary.none', list));
     el.done.disabled = picked.length === 0;
+    el.share.disabled = picked.length === 0;
   }
 
   el.body.addEventListener('click', (e) => {
@@ -251,15 +254,21 @@
     if (opener) opener.setAttribute('aria-expanded', 'false');
   }
 
+  // 詞表所有的課（或子表），照題庫順序
+  const allLessons = (list) => (list ? list.books.flatMap((b) => b.lessons.map((l) => l.k)) : wordLists.POP_SUBS);
+
+  function apply(wl) {
+    settings.set({ wordList: wl });
+    render();
+    document.dispatchEvent(new CustomEvent('lian-wordlist:change'));
+  }
+
   el.done.addEventListener('click', () => {
     // 照題庫順序存，顯示時才會依冊、課排列
     const list = wordLists.find(index, draft.id);
-    const order = list ? list.books.flatMap((b) => b.lessons.map((l) => l.k)) : wordLists.POP_SUBS;
-    const lessons = order.filter((k) => draft.lessons.has(k));
-    settings.set({ wordList: { id: list ? draft.id : 'pop', lessons } });
-    render();
+    const lessons = allLessons(list).filter((k) => draft.lessons.has(k));
+    apply({ id: list ? draft.id : 'pop', lessons });
     close();
-    document.dispatchEvent(new CustomEvent('lian-wordlist:change'));
   });
   buttons.forEach((btn) => btn.addEventListener('click', () => (el.sheet.hidden ? open(btn) : close())));
   el.sheet.addEventListener('click', (e) => { if (e.target === el.sheet) close(); });
@@ -279,11 +288,100 @@
   document.addEventListener('lian-levels:apply', render);
   window.addEventListener('pageshow', render);
 
+  // ---------- 網址參數：?list=詞表&lessons=課,課 ----------
+  // lessons 可以只寫冊號代表整冊，例如 ?list=kangxuan&lessons=1,2-3；流行歌常用詞寫子表，例如 ?list=pop&lessons=di,a
+
+  function parseUrl() {
+    const params = new URLSearchParams(location.search);
+    const id = params.get('list');
+    if (!id) return null;
+    const list = wordLists.find(index, id);
+    if (id !== 'pop' && !list) return null;
+    const all = allLessons(list);
+    const wanted = new Set();
+    (params.get('lessons') || '').split(',').map((x) => x.trim()).filter(Boolean).forEach((part) => {
+      if (all.includes(part)) wanted.add(part);
+      else if (list) {
+        const book = list.books.find((b) => String(b.book) === part);
+        if (book) book.lessons.forEach((l) => wanted.add(l.k));
+      }
+    });
+    const lessons = all.filter((k) => wanted.has(k));
+    return lessons.length ? { id, lessons } : null;
+  }
+
+  // 套用後把參數拿掉，重新整理才不會蓋掉之後在選單裡的選擇
+  function clearUrlParams() {
+    const params = new URLSearchParams(location.search);
+    if (!params.has('list') && !params.has('lessons')) return;
+    params.delete('list');
+    params.delete('lessons');
+    const search = params.toString();
+    history.replaceState(history.state, '', location.pathname + (search ? '?' + search : '') + location.hash);
+  }
+
+  // 分享用的網址：整冊都選的只寫冊號
+  function shareUrl() {
+    const list = wordLists.find(index, draft.id);
+    let parts;
+    if (list) {
+      parts = [];
+      list.books.forEach((b) => {
+        const keys = b.lessons.map((l) => l.k);
+        const picked = keys.filter((k) => draft.lessons.has(k));
+        if (picked.length && picked.length === keys.length) parts.push(String(b.book));
+        else parts.push(...picked);
+      });
+    } else {
+      parts = wordLists.POP_SUBS.filter((k) => draft.lessons.has(k));
+    }
+    const params = new URLSearchParams({ list: list ? list.id : 'pop', lessons: parts.join(',') });
+    return `${location.origin}${location.pathname}?${params.toString().replace(/%2C/g, ',')}`;
+  }
+
+  let shareTimer = null;
+  el.share.title = t('wordlist.share');
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (ok) resolve(); else reject(new Error('copy failed'));
+    });
+  }
+
+  el.share.addEventListener('click', () => {
+    const url = shareUrl();
+    copyText(url).then(() => {
+      // 圖示換成打勾，2 秒後換回
+      el.share.classList.add('is-copied');
+      el.share.setAttribute('aria-label', t('wordlist.share.done'));
+      clearTimeout(shareTimer);
+      shareTimer = setTimeout(() => {
+        el.share.classList.remove('is-copied');
+        el.share.setAttribute('aria-label', t('wordlist.share'));
+      }, 2000);
+    }).catch(() => {
+      // 無法寫入剪貼簿時讓使用者自己複製
+      window.prompt(t('wordlist.share'), url);
+    });
+  });
+
   // 沒有課本詞表資料時不顯示按鈕，只用流行歌常用詞
   wordLists.loadIndex().then((data) => {
     if (!data || !data.lists || !data.lists.length) return;
     index = data;
     buttons.forEach((btn) => { btn.hidden = false; });
-    render();
+    const fromUrl = parseUrl();
+    clearUrlParams();
+    if (fromUrl) apply(fromUrl);
+    else render();
   });
 })();
