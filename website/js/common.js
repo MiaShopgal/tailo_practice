@@ -53,16 +53,35 @@
   };
   const LANG_OPTIONS = ['zh', 'tai'];
   const THEME_OPTIONS = ['system', 'light', 'dark'];
-  const A_SANDHI_OPTIONS = ['off', 'on', 'drill']; // 仔前變調：關、開、特訓（只出仔前變調）
-  // 詞表：id 為 'pop'（流行歌常用詞）或課本詞表的 id；lessons 為選取的「冊-課」
-  const WORD_LIST_DEFAULT = { id: 'pop', lessons: [] };
-  const SETTINGS_DEFAULT = { count: 10, showHanji: true, lang: 'zh', theme: 'system', aSandhi: 'off', level: LEVEL_DEFAULT, wordList: WORD_LIST_DEFAULT };
+  // 流行歌常用詞的子表：mono 單音節詞彙、di 雙音節詞彙（一般變調）、a 仔前變調
+  const POP_SUBS = ['mono', 'di', 'a'];
+  const POP_DEFAULT = ['mono', 'di'];
+  // 詞表：id 為 'pop'（流行歌常用詞）或課本詞表的 id；lessons 為選取的子表或「冊-課」
+  const WORD_LIST_DEFAULT = { id: 'pop', lessons: POP_DEFAULT };
+  const SETTINGS_DEFAULT = { count: 10, showHanji: true, lang: 'zh', theme: 'system', level: LEVEL_DEFAULT, wordList: WORD_LIST_DEFAULT };
   const COUNT_OPTIONS = [5, 10, 20, 30];
 
+  const popDefault = () => ({ id: 'pop', lessons: POP_DEFAULT.slice() });
+
   function normalizeWordList(raw) {
-    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id === 'pop') return Object.assign({}, WORD_LIST_DEFAULT, { lessons: [] });
+    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string') return popDefault();
     const lessons = Array.isArray(raw.lessons) ? raw.lessons.filter((k) => typeof k === 'string') : [];
-    return lessons.length ? { id: raw.id, lessons } : Object.assign({}, WORD_LIST_DEFAULT, { lessons: [] });
+    if (raw.id === 'pop') {
+      const subs = POP_SUBS.filter((k) => lessons.includes(k));
+      return subs.length ? { id: 'pop', lessons: subs } : popDefault();
+    }
+    return lessons.length ? { id: raw.id, lessons } : popDefault();
+  }
+
+  // 舊版的「仔前變調」設定（關、開、特訓）轉成流行歌常用詞的子表
+  function migrateASandhi(saved) {
+    if (!('aSandhi' in saved)) return;
+    const wl = saved.wordList;
+    if (!wl || (wl.id === 'pop' && !(wl.lessons || []).length)) {
+      const lessons = { on: ['mono', 'di', 'a'], drill: ['mono', 'a'] }[saved.aSandhi];
+      if (lessons) saved.wordList = { id: 'pop', lessons };
+    }
+    delete saved.aSandhi;
   }
 
   function normalizeLevel(raw) {
@@ -77,15 +96,14 @@
     COUNT_OPTIONS,
     LANG_OPTIONS,
     THEME_OPTIONS,
-    A_SANDHI_OPTIONS,
     get() {
       try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+        migrateASandhi(saved);
         const s = Object.assign({}, SETTINGS_DEFAULT, saved);
         if (!COUNT_OPTIONS.includes(s.count)) s.count = SETTINGS_DEFAULT.count;
         if (!LANG_OPTIONS.includes(s.lang)) s.lang = SETTINGS_DEFAULT.lang;
         if (!THEME_OPTIONS.includes(s.theme)) s.theme = SETTINGS_DEFAULT.theme;
-        if (!A_SANDHI_OPTIONS.includes(s.aSandhi)) s.aSandhi = SETTINGS_DEFAULT.aSandhi;
         s.showHanji = !!s.showHanji;
         s.level = normalizeLevel(s.level);
         s.wordList = normalizeWordList(s.wordList);
@@ -107,11 +125,18 @@
     },
   };
 
-  // 雙音節變調題庫，依「仔前變調」設定篩選
+  // 目前選的流行歌常用詞子表；選課本詞表時為 null
+  function popSubs() {
+    const wl = settings.get().wordList;
+    return wl.id === 'pop' ? wl.lessons : null;
+  }
+
+  // 雙音節變調題庫，依流行歌常用詞的子表（雙音節詞彙、仔前變調）篩選
   function sandhiData() {
-    const mode = settings.get().aSandhi;
-    return (window.SANDHI_WORDS || []).filter((d) => !d.x
-      && (mode === 'drill' ? d.ia : mode === 'on' || !d.ia));
+    const subs = popSubs() || POP_DEFAULT;
+    const di = subs.includes('di');
+    const a = subs.includes('a');
+    return (window.SANDHI_WORDS || []).filter((d) => !d.x && (d.ia ? a : di));
   }
 
   const THEME_COLOR = { light: '#efefef', dark: '#171c1a' };
@@ -300,8 +325,15 @@
     find(index, id) {
       return index && index.lists.find((l) => l.id === id);
     },
-    // 目前選的課本詞表在某項練習有幾題（用 index 的統計，不用載入整份詞表）
+    POP_SUBS,
+    POP_DEFAULT,
+    // 流行歌常用詞的子表在某項練習有沒有題目：單音節練習要選「單音節詞彙」，雙音節練習要選另外兩個其中一個
+    popHas(lessons, unit) {
+      return UNIT_KIND[unit] === 'single' ? lessons.includes('mono') : lessons.includes('di') || lessons.includes('a');
+    },
+    // 目前選的課本詞表在某項練習有幾題（用 index 的統計，不用載入整份詞表）；流行歌常用詞不計數，沒有題目時回傳 0
     count(index, wordList, unit) {
+      if (wordList.id === 'pop') return wordLists.popHas(wordList.lessons, unit) ? null : 0;
       const list = wordLists.find(index, wordList.id);
       if (!list) return null;
       const picked = new Set(wordList.lessons);
@@ -326,7 +358,11 @@
     // 練習頁用：依目前的詞表換掉題庫。流行歌常用詞照原本設定；課本詞表不分組、全部都可出題
     prepare(unit, cfg) {
       return wordLists.selected().then((sel) => {
-        if (!sel) return cfg;
+        if (!sel) {
+          const subs = popSubs() || POP_DEFAULT;
+          if (wordLists.popHas(subs, unit)) return cfg;
+          return Object.assign({}, cfg, { data: [], wordListName: window.LianTailo.t('wordlist.pop') });
+        }
         const next = Object.assign({}, cfg, { data: sel.words.filter((d) => fitsUnit(d, unit)), wordListName: sel.list.name });
         delete next.groupBy;
         next.poolSize = Infinity;

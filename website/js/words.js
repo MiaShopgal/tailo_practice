@@ -13,6 +13,7 @@
   const BANKS = [
     {
       id: 'single',
+      subs: ['mono'],
       src: 'data/tone-syllables.js',
       global: 'TONE_SYLLABLES',
       units: ['spell-1', 'spell-2', 'spell-3', 'tone-1', 'pitch-1', 'type-1'],
@@ -22,6 +23,7 @@
     },
     {
       id: 'double',
+      subs: ['di', 'a'],
       src: 'data/sandhi-words.js',
       global: 'SANDHI_WORDS',
       units: ['tone-2', 'pitch-2', 'type-2'],
@@ -148,15 +150,26 @@
     return (k.startsWith('仔前') ? 100 : 0) + tone * 10 + (/ptk/.test(k) ? 1 : 0);
   }
 
+  // 流行歌常用詞選了的子表
+  const popSubs = () => {
+    const wl = settings.get().wordList;
+    return wl.id === 'pop' ? wl.lessons : [];
+  };
+
+  // 有選到子表的題庫才顯示
+  const availableBanks = () => BANKS.filter((b) => b.subs.some((k) => popSubs().includes(k)));
+
   // 出題範圍跟練習頁相同：各組（聲調或變調規則）取詞頻前幾名；範圍外但練過的詞也列出來
-  // 仔前變調的詞不論設定有沒有打開都列出來
+  // 雙音節依子表篩選一般變調、仔前變調的詞
   function buildModel(bankId) {
     const bank = BANKS.find((b) => b.id === bankId);
+    const subs = popSubs();
     const prog = progress.all();
     const mistakeMap = new Map(mistakes.list().map((m) => [`${m.unit}|${m.a}`, m]));
     const groups = new Map();
     (window[bank.global] || []).forEach((d) => {
       if (d.x) return;
+      if (bank.id === 'double' && !subs.includes(d.ia ? 'a' : 'di')) return;
       const key = bank.keyOf(d);
       if (key == null) return;
       if (!groups.has(key)) groups.set(key, { key, label: bank.label(key), words: [], pool: 0 });
@@ -210,7 +223,11 @@
     // 課本詞表不分單音節、雙音節
     el.bank.hidden = !!state.textbook;
     if (state.textbook) return;
-    BANKS.forEach((b) => {
+    const banks = availableBanks();
+    if (!banks.some((b) => b.id === state.bank)) state.bank = banks[0].id;
+    // 只有一個題庫時不用切換
+    el.bank.hidden = banks.length < 2;
+    banks.forEach((b) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.setAttribute('role', 'radio');

@@ -46,15 +46,13 @@
     </header>
 
     <main class="home-main">
-      <button class="card wordlist-btn" data-wordlist-btn type="button" aria-haspopup="dialog" aria-controls="wordListSheet" aria-expanded="false" hidden>
-        <span class="wordlist-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v13H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H19v-3"/><path d="M8.5 8h6M8.5 11h4"/></svg>
-        </span>
+      <button class="wordlist-btn" data-wordlist-btn type="button" aria-haspopup="dialog" aria-controls="wordListSheet" aria-expanded="false" hidden>
+        <svg class="wordlist-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v13H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H19v-3"/><path d="M8.5 8h6M8.5 11h4"/></svg>
         <span class="wordlist-text">
-          <span class="wordlist-label" data-i18n="wordlist.label">詞表</span>
           <span class="wordlist-value"></span>
+          <span class="wordlist-detail"></span>
         </span>
-        <svg class="unit-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <svg class="wordlist-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
 
       <article class="practice-card card" data-type="spell">
@@ -143,15 +141,13 @@
       <header class="tab-header">
         <h1 class="tab-title" data-i18n="tab.words">單字</h1>
       </header>
-      <button class="card wordlist-btn words-wordlist-btn" data-wordlist-btn type="button" aria-haspopup="dialog" aria-controls="wordListSheet" aria-expanded="false" hidden>
-        <span class="wordlist-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v13H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H19v-3"/><path d="M8.5 8h6M8.5 11h4"/></svg>
-        </span>
+      <button class="wordlist-btn words-wordlist-btn" data-wordlist-btn type="button" aria-haspopup="dialog" aria-controls="wordListSheet" aria-expanded="false" hidden>
+        <svg class="wordlist-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v13H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H19v-3"/><path d="M8.5 8h6M8.5 11h4"/></svg>
         <span class="wordlist-text">
-          <span class="wordlist-label" data-i18n="wordlist.label">詞表</span>
           <span class="wordlist-value"></span>
+          <span class="wordlist-detail"></span>
         </span>
-        <svg class="unit-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <svg class="wordlist-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div class="segmented words-bank" id="wordsBank" role="radiogroup" data-i18n-aria="words.bank.aria" aria-label="題庫"></div>
       <div class="card words-summary" id="wordsSummary" hidden></div>
@@ -235,13 +231,6 @@
             <p class="setting-name" data-i18n="settings.count">每次練習題數</p>
           </div>
           <div class="segmented" id="countSetting" role="radiogroup" data-i18n-aria="settings.count" aria-label="每次練習題數"></div>
-        </div>
-        <div class="setting-row is-stack">
-          <div class="setting-text">
-            <p class="setting-name" data-i18n="settings.aSandhi">仔前變調</p>
-            <p class="setting-desc" data-i18n="settings.aSandhi.desc">雙音節變調練習是否加入「仔」前變調的詞</p>
-          </div>
-          <div class="segmented" id="aSandhiSetting" role="radiogroup" data-i18n-aria="settings.aSandhi" aria-label="仔前變調"></div>
         </div>
         <label class="setting-row" for="hanjiSetting">
           <div class="setting-text">
@@ -330,7 +319,6 @@
       const themeGroup = document.getElementById('themeSetting');
       const THEME_LABEL = { system: 'settings.theme.system', light: 'settings.theme.light', dark: 'settings.theme.dark' };
       const countGroup = document.getElementById('countSetting');
-      const aSandhiGroup = document.getElementById('aSandhiSetting');
       const hanjiSwitch = document.getElementById('hanjiSetting');
       const settingsBtn = document.getElementById('settingsBtn');
       const settingsSheet = document.getElementById('settingsSheet');
@@ -458,20 +446,6 @@
             renderSettings();
           });
           countGroup.appendChild(btn);
-        });
-        aSandhiGroup.textContent = '';
-        settings.A_SANDHI_OPTIONS.forEach((code) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.setAttribute('role', 'radio');
-          btn.setAttribute('aria-checked', String(code === s.aSandhi));
-          btn.className = code === s.aSandhi ? 'is-active' : '';
-          btn.textContent = t('settings.aSandhi.' + code);
-          btn.addEventListener('click', () => {
-            settings.set({ aSandhi: code });
-            renderSettings();
-          });
-          aSandhiGroup.appendChild(btn);
         });
         hanjiSwitch.checked = s.showHanji;
       }

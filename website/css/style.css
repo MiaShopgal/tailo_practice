@@ -1118,7 +1118,8 @@ a { color: inherit; text-decoration: none; }
 
 .setting-row + .setting-row { border-top: 1px solid var(--line); }
 
-.setting-row.is-stack { flex-wrap: wrap; }
+/* 換行時 gap 也會加在上下兩行之間，所以直排只用 segmented 的 margin-top 控制距離 */
+.setting-row.is-stack { flex-wrap: wrap; row-gap: 0; }
 
 .setting-row.is-stack .segmented { flex: 1 1 100%; margin-top: 8px; }
 
@@ -1839,34 +1840,35 @@ ol.mark-order li::before {
 .wordlist-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px 12px 12px;
+  gap: 6px;
+  max-width: 100%;
+  align-self: flex-start;
+  margin: -6px 0 6px;
+  padding: 6px 10px 6px 4px;
   border: 0;
-  color: var(--ink);
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-soft);
   font: inherit;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
 
-.wordlist-btn:active { background: var(--press-strong); }
+.wordlist-btn:active { background: var(--press); }
 
-.wordlist-icon {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--primary-soft);
-  color: var(--primary);
-}
+.wordlist-icon { flex: none; color: var(--primary); }
 
-.wordlist-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+/* 名稱與細項排成同一行，太長時從行尾用「…」截斷，所以細項會先被截掉 */
+.wordlist-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 
-.wordlist-label { color: var(--muted); font-size: 12px; }
+.wordlist-value { color: var(--primary); font-weight: 500; }
 
-.wordlist-value { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.wordlist-detail:empty { display: none; }
+
+.wordlist-detail::before { content: '·'; margin: 0 6px; }
+
+.wordlist-caret { flex: none; color: var(--muted); }
 
 .unit-note { margin: 4px 0 0; color: var(--primary); font-size: 12px; }
 
@@ -1958,6 +1960,8 @@ ol.mark-order li::before {
 
 .lesson-chip-name small { color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 
+.wordlist-pop-subs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
+
 .lesson-chip-topic { color: var(--ink-soft); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 
 .wordlist-footer {
@@ -1973,7 +1977,7 @@ ol.mark-order li::before {
 
 button.wordlist-option { color: var(--ink); }
 
-.words-wordlist-btn { margin-bottom: 14px; }
+.words-wordlist-btn { margin: -4px 0 10px; }
 
 .words-group-name small {
   display: block;

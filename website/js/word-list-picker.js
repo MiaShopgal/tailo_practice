@@ -1,4 +1,4 @@
-// 詞表切換：首頁練習分頁上方的按鈕與選單。流行歌常用詞之外，課本詞表依學習階段（國小、國中）分組，再選冊、課
+// 詞表切換：首頁練習分頁上方的按鈕與選單。流行歌常用詞分單音節詞彙、雙音節詞彙、仔前變調三個子表；，課本詞表依學習階段（國小、國中）分組，再選冊、課
 (function () {
   'use strict';
 
@@ -50,8 +50,10 @@
   // 目前設定的詞表；課本詞表已不存在（例如資料被移除）時當作流行歌常用詞
   function current() {
     const wl = settings.get().wordList;
-    return wl.id !== 'pop' && wordLists.find(index, wl.id) ? wl : { id: 'pop', lessons: [] };
+    return wl.id === 'pop' || wordLists.find(index, wl.id) ? wl : { id: 'pop', lessons: wordLists.POP_DEFAULT.slice() };
   }
+
+  const popSubName = (k) => t('wordlist.pop.' + k);
 
   function lessonLookup(list) {
     const map = {};
@@ -59,8 +61,9 @@
     return map;
   }
 
+  // 詞表按鈕的兩行字：name 詞表名稱、detail 選的子表或課
   function describe(wl) {
-    if (wl.id === 'pop') return t('wordlist.pop');
+    if (wl.id === 'pop') return { name: t('wordlist.pop'), detail: wl.lessons.map(popSubName).join('、') };
     const list = wordLists.find(index, wl.id);
     const map = lessonLookup(list);
     const picked = wl.lessons.map((k) => map[k]).filter(Boolean);
@@ -76,19 +79,19 @@
     } else {
       detail = t(unitKey('wordlist.value.many', list), { n: picked.length });
     }
-    return `${stageName(list.stage)}・${list.name}・${detail}`;
+    return { name: `${stageName(list.stage)}・${list.name}`, detail };
   }
 
-  // ---------- 練習卡片：課本詞表在這項練習有幾題 ----------
+  // ---------- 練習卡片：目前詞表在這項練習沒有題目時標示出來 ----------
 
   function updateCards() {
     const wl = current();
     document.querySelectorAll('.practice-card').forEach((card) => {
       const type = card.dataset.type;
       const unit = UNIT_OF[type][settings.get().level[type]];
-      const n = wl.id === 'pop' ? null : wordLists.count(index, wl, unit);
+      const n = wordLists.count(index, wl, unit);
       let note = card.querySelector('.unit-note');
-      if (n == null) {
+      if (n !== 0) {
         card.classList.remove('is-empty');
         if (note) note.remove();
         return;
@@ -98,8 +101,8 @@
         note.className = 'unit-note';
         card.querySelector('.unit-body').appendChild(note);
       }
-      note.textContent = n ? t('wordlist.card.count', { n }) : t('wordlist.card.empty');
-      card.classList.toggle('is-empty', n === 0);
+      note.textContent = t('wordlist.card.empty');
+      card.classList.add('is-empty');
     });
   }
 
@@ -121,6 +124,18 @@
           <span class="setting-desc">${esc(desc)}</span>
         </span>
       </button>`;
+  }
+
+  // 流行歌常用詞的子表，選了流行歌常用詞才顯示
+  function popSubsMarkup() {
+    const chips = wordLists.POP_SUBS.map((k) => {
+      const on = draft.lessons.has(k);
+      return `<button type="button" class="lesson-chip${on ? ' is-active' : ''}" aria-pressed="${on}" data-lesson="${esc(k)}">
+          <span class="lesson-chip-name">${esc(popSubName(k))}</span>
+          <span class="lesson-chip-topic">${esc(t('wordlist.pop.' + k + '.desc'))}</span>
+        </button>`;
+    }).join('');
+    return `<div class="lesson-grid wordlist-pop-subs">${chips}</div>`;
   }
 
   function lessonsMarkup(list) {
@@ -155,6 +170,7 @@
     let html = `<div class="settings card wordlist-options" role="radiogroup" aria-label="${esc(t('wordlist.title'))}">
         ${optionRow('pop', t('wordlist.pop'), t('wordlist.pop.desc'))}
       </div>`;
+    if (draft.id === 'pop') html += popSubsMarkup();
     index.stages.forEach((stage) => {
       const lists = index.lists.filter((l) => l.stage === stage.id);
       if (!lists.length) return;
@@ -178,8 +194,9 @@
 
   function renderSummary(list) {
     if (!list) {
-      el.summary.textContent = t('wordlist.summary.pop');
-      el.done.disabled = false;
+      const none = draft.lessons.size === 0;
+      el.summary.textContent = t(none ? 'wordlist.summary.none.pop' : 'wordlist.summary.pop');
+      el.done.disabled = none;
       return;
     }
     const map = lessonLookup(list);
@@ -200,7 +217,8 @@
       if (id === draft.id) return;
       // 換回原本設定的詞表時，沿用原本選的課
       const saved = settings.get().wordList;
-      draft = { id, lessons: new Set(saved.id === id ? saved.lessons : []) };
+      const fallback = id === 'pop' ? wordLists.POP_DEFAULT : [];
+      draft = { id, lessons: new Set(saved.id === id ? saved.lessons : fallback) };
       renderSheet();
     } else if (chip) {
       const k = chip.dataset.lesson;
@@ -236,7 +254,8 @@
   el.done.addEventListener('click', () => {
     // 照題庫順序存，顯示時才會依冊、課排列
     const list = wordLists.find(index, draft.id);
-    const lessons = list ? list.books.flatMap((b) => b.lessons.map((l) => l.k)).filter((k) => draft.lessons.has(k)) : [];
+    const order = list ? list.books.flatMap((b) => b.lessons.map((l) => l.k)) : wordLists.POP_SUBS;
+    const lessons = order.filter((k) => draft.lessons.has(k));
     settings.set({ wordList: { id: list ? draft.id : 'pop', lessons } });
     render();
     close();
@@ -248,8 +267,11 @@
 
   function render() {
     if (!index) return;
-    const text = describe(current());
-    buttons.forEach((btn) => { btn.querySelector('.wordlist-value').textContent = text; });
+    const { name, detail } = describe(current());
+    buttons.forEach((btn) => {
+      btn.querySelector('.wordlist-value').textContent = name;
+      btn.querySelector('.wordlist-detail').textContent = detail;
+    });
     updateCards();
   }
 
