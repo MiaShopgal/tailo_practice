@@ -1,4 +1,4 @@
-// 雲端同步：登入後把設定與簿仔紙存到 Firestore users/{uid}
+// 雲端同步：登入後把設定、簿仔紙與單字作答紀錄存到 Firestore users/{uid}
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup,
          signInWithRedirect, signOut } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
@@ -15,6 +15,8 @@ const firebaseConfig = {
 
 const SETTINGS_KEY = 'lian-tailo:settings';
 const MISTAKES_KEY = 'lian-tailo:mistakes';
+const PROGRESS_KEY = 'lian-tailo:progress';
+const PROGRESS_LOG_MAX = 8;
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -33,19 +35,41 @@ function mergeMistakes(a, b) {
   return { version: 1, items };
 }
 
+// 單字作答紀錄逐詞合併：各單元的統計取作答時間較新的那份，最近作答清單取聯集
+function mergeProgress(a, b) {
+  const items = Object.assign({}, a?.items);
+  for (const [key, w] of Object.entries(b?.items || {})) {
+    const mine = items[key];
+    if (!mine) { items[key] = w; continue; }
+    const u = Object.assign({}, mine.u);
+    for (const [unit, s] of Object.entries(w.u || {})) {
+      if (!u[unit] || (s.at || 0) > (u[unit].at || 0)) u[unit] = s;
+    }
+    const seen = new Set();
+    const log = (mine.log || []).concat(w.log || [])
+      .sort((x, y) => x.t - y.t)
+      .filter((e) => { const k = `${e.u}|${e.t}`; if (seen.has(k)) return false; seen.add(k); return true; })
+      .slice(-PROGRESS_LOG_MAX);
+    items[key] = { s: mine.s || w.s || '', h: mine.h || w.h || '', u, log };
+  }
+  return { version: 1, items };
+}
+
 let user = null;
 let timer = null;
 
 async function pull() {
   const snap = await getDoc(doc(db, 'users', user.uid));
   const cloud = snap.exists() ? snap.data() : {};
-  const before = localStorage.getItem(MISTAKES_KEY) + '\n' + localStorage.getItem(SETTINGS_KEY);
+  const snapshot = () => [MISTAKES_KEY, SETTINGS_KEY, PROGRESS_KEY].map((k) => localStorage.getItem(k)).join('\n');
+  const before = snapshot();
   writeLS(MISTAKES_KEY, mergeMistakes(readLS(MISTAKES_KEY), cloud.mistakes));
+  writeLS(PROGRESS_KEY, mergeProgress(readLS(PROGRESS_KEY), cloud.progress));
   if (cloud.settings && (cloud.settingsAt || 0) > (readLS(SETTINGS_KEY + ':at') || 0)) {
     writeLS(SETTINGS_KEY, cloud.settings);
     writeLS(SETTINGS_KEY + ':at', cloud.settingsAt);
   }
-  const after = localStorage.getItem(MISTAKES_KEY) + '\n' + localStorage.getItem(SETTINGS_KEY);
+  const after = snapshot();
   await push();
   return before !== after;
 }
@@ -56,6 +80,7 @@ async function push() {
     settings: readLS(SETTINGS_KEY) || {},
     settingsAt: readLS(SETTINGS_KEY + ':at') || 0,
     mistakes: readLS(MISTAKES_KEY) || { version: 1, items: {} },
+    progress: readLS(PROGRESS_KEY) || { version: 1, items: {} },
     updatedAt: Date.now(),
   });
 }

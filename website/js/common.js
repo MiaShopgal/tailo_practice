@@ -195,5 +195,49 @@
     },
   };
 
-  window.LianTailo = Object.assign(window.LianTailo || {}, { GROUPS, UNITS, POOL_PER_GROUP, audioUrl, shuffle, mistakes, settings, applyTheme, sandhiData });
+  // ---------- 單字作答紀錄 ----------
+  // 每次作答（對錯都記）依音檔檔名歸到同一個詞，首頁「單字」分頁用來畫學習狀況
+  // 格式：{ version: 1, items: { "<音檔檔名>": { s, h, u: { "<單元>": { n, ok, last, at } }, log: [{ u, ok, t, ans }] } } }
+  // n 作答次數 ok 答對次數 last 最近一次是否答對（1／0）at 最近作答時間；log 只留最近幾筆，ans 為答錯時的作答
+
+  const PROGRESS_KEY = 'lian-tailo:progress';
+  const PROGRESS_LOG_MAX = 8;
+
+  function readProgress() {
+    try {
+      const db = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+      if (db && db.items && typeof db.items === 'object') return db;
+    } catch (e) { /* 資料損毀就重來 */ }
+    return { version: 1, items: {} };
+  }
+
+  const progress = {
+    record(unit, item, ok, answer) {
+      const db = readProgress();
+      const now = Date.now();
+      const word = db.items[item.a] || { u: {}, log: [] };
+      word.s = item.s;
+      word.h = item.h;
+      word.u = word.u || {};
+      const stat = word.u[unit] || { n: 0, ok: 0, last: 0, at: 0 };
+      stat.n += 1;
+      if (ok) stat.ok += 1;
+      stat.last = ok ? 1 : 0;
+      stat.at = now;
+      word.u[unit] = stat;
+      const entry = { u: unit, ok: ok ? 1 : 0, t: now, ans: ok ? '' : String(answer == null ? '' : answer).slice(0, 40) };
+      word.log = (word.log || []).concat([entry]).slice(-PROGRESS_LOG_MAX);
+      db.items[item.a] = word;
+      try {
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(db));
+        if (window.LianSync) window.LianSync.changed(PROGRESS_KEY);
+      } catch (e) { /* 私密瀏覽模式可能無法寫入 */ }
+    },
+
+    all() {
+      return readProgress().items;
+    },
+  };
+
+  window.LianTailo = Object.assign(window.LianTailo || {}, { GROUPS, UNITS, POOL_PER_GROUP, audioUrl, shuffle, mistakes, progress, settings, applyTheme, sandhiData });
 })();

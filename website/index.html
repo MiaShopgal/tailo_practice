@@ -128,6 +128,16 @@
       <div class="learn-body" id="learnBody"></div>
     </section>
 
+    <section class="tab-panel" id="panelWords" data-tab-panel="words" hidden>
+      <header class="tab-header">
+        <h1 class="tab-title" data-i18n="tab.words">單字</h1>
+      </header>
+      <div class="segmented words-bank" id="wordsBank" role="radiogroup" data-i18n-aria="words.bank.aria" aria-label="題庫"></div>
+      <div class="card words-summary" id="wordsSummary" hidden></div>
+      <p class="words-loading" id="wordsLoading" hidden></p>
+      <div class="words-groups" id="wordsGroups"></div>
+    </section>
+
     <section class="tab-panel" id="panelNotebook" data-tab-panel="notebook" hidden>
       <header class="tab-header">
         <h1 class="tab-title" data-i18n="mistakes.title">簿仔紙</h1>
@@ -165,6 +175,12 @@
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.3 5 7.8 4.5 3.5 4.5v14c4.3 0 6.8.5 8.5 2 1.7-1.5 4.2-2 8.5-2v-14c-4.3 0-6.8.5-8.5 2z"/><path d="M12 6.5v14"/></svg>
         </span>
         <span class="tabbar-label" data-i18n="tab.learn">教材</span>
+      </a>
+      <a class="tabbar-item" href="#words" data-tab="words">
+        <span class="tabbar-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14.5 17l2 2 3.5-4"/></svg>
+        </span>
+        <span class="tabbar-label" data-i18n="tab.words">單字</span>
       </a>
       <a class="tabbar-item" href="#notebook" data-tab="notebook" id="notebookTab">
         <span class="tabbar-icon" aria-hidden="true">
@@ -235,6 +251,13 @@
     </div>
   </div>
 
+  <div class="sheet" id="wordSheet" hidden>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="wordSheetTitle">
+      <div class="sheet-handle"></div>
+      <div id="wordSheetBody"></div>
+    </div>
+  </div>
+
   <div class="sheet" id="installSheet" hidden>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
       <div class="sheet-handle"></div>
@@ -251,6 +274,7 @@
   <script src="js/tones.js"></script>
   <script src="js/help.js"></script>
   <script src="js/mistakes.js"></script>
+  <script src="js/words.js"></script>
   <script>
     (function () {
       const { settings, t } = LianTailo;
@@ -305,8 +329,8 @@
       }
       document.addEventListener('lian-mistakes:render', (e) => updateMistakes(e.detail.count));
 
-      // ---------- 底部導覽列：練習／教材／簿仔紙 ----------
-      const TABS = ['practice', 'learn', 'notebook'];
+      // ---------- 底部導覽列：練習／教材／單字／簿仔紙 ----------
+      const TABS = ['practice', 'learn', 'words', 'notebook'];
       const tabScroll = {};
       let currentTab = null;
 
@@ -331,6 +355,7 @@
           if (on) item.setAttribute('aria-current', 'page');
           else item.removeAttribute('aria-current');
         });
+        document.dispatchEvent(new CustomEvent('lian-tab:show', { detail: { name } }));
         if (updateUrl) {
           // 換分頁不疊加瀏覽紀錄，按返回鍵直接離開首頁
           history.replaceState(null, '', name === 'practice' ? location.pathname + location.search : '#' + name);

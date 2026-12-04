@@ -388,6 +388,7 @@
 
       state.answered = true;
       const detail = { answer: r.answer, expect: r.expect, answerPitch: r.answerPitch, expectPitch: r.expectPitch };
+      window.LianTailo.progress.record(config.unit, item, r.ok, r.answer);
       if (r.ok) {
         state.score++;
         mistakes.markCorrect(config.unit, item);
