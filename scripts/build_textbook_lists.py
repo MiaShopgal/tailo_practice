@@ -117,6 +117,16 @@ def audio_name(rom: str) -> str:
 def load_dictionary():
     sheets = pd.read_excel(KAUTIAN_ODS, engine="odf", sheet_name=["詞目", "異用字", "又唸作", "俗唸作", "例句"])
     lexicon, proper = build_lexicon(sheets)
+    # 所有詞目（含沒有音檔的）的 (漢字, 台羅) → 詞目 id，給非辭典音檔的詞連到辭典用
+    # 以及詞目 id → {漢字, 台羅, 音檔}（700 字表用網址指定取代的詞目時查）
+    dict_ids, entry_by_id = {}, {}
+    for row in sheets["詞目"].itertuples():
+        hj = re.sub(r"【.*?】", "", str(row.漢字)).strip()
+        roms = re.sub(r"【.*?】", "", str(row.羅馬字)).split("/")
+        for r in roms:
+            dict_ids.setdefault((hj, rom_key(r)), int(row.詞目id))
+        audio = row.羅馬字音檔檔名 if isinstance(row.羅馬字音檔檔名, str) else None
+        entry_by_id[int(row.詞目id)] = {"h": hj, "s": nfc(roms[0]), "a": audio}
     entries = sheets["詞目"]
     entries = entries[entries["羅馬字音檔檔名"].notna()].copy()
     entries["hj"] = entries["漢字"].fillna("").astype(str).str.replace(r"【.*?】", "", regex=True).str.strip()
@@ -144,7 +154,7 @@ def load_dictionary():
         for row in sheets[name].itertuples():
             if isinstance(row.羅馬字, str):
                 other_reading.add((str(row.漢字).strip(), rom_key(row.羅馬字)))
-    return by_hanji, by_key, other_reading, lexicon, proper
+    return by_hanji, by_key, other_reading, lexicon, proper, dict_ids, entry_by_id
 
 
 # ---------- 康軒台羅正規化：補連字符、還原 pdf 弄丟的第 8 調 ----------
@@ -648,8 +658,10 @@ LISTS = [
 ]
 
 # 網站的詞表：依學習階段分組，新增出版社時在這裡加一筆，LISTS 的 web 對到這裡的 id
-WEB_STAGES = [{"id": "es", "name": "國小"}, {"id": "jh", "name": "國中"}]
+# unit：選單裡怎麼稱呼一個單位（lesson 課、group 組）
+WEB_STAGES = [{"id": "moe", "name": "教育部"}, {"id": "es", "name": "國小"}, {"id": "jh", "name": "國中"}]
 WEB_LISTS = [
+    {"id": "moe700", "stage": "moe", "publisher": "教育部", "name": "臺灣台語推薦用字700字表", "unit": "group"},
     {"id": "kangxuan", "stage": "es", "publisher": "康軒", "name": "康軒版"},
     {"id": "quanhua", "stage": "jh", "publisher": "全華", "name": "全華版"},
 ]
@@ -668,7 +680,7 @@ STATUS_TEXT = {"review": "需審核", "suggest": "斷詞建議", "auto": "自動
 
 
 def main():
-    by_hanji, by_key, other_reading, lexicon, proper = load_dictionary()
+    by_hanji, by_key, other_reading, lexicon, proper, dict_ids, entry_by_id = load_dictionary()
     manual = load_manual()
     (OUT / "lists").mkdir(parents=True, exist_ok=True)
 
@@ -822,6 +834,7 @@ def main():
         for r in rom_review:
             if r["狀態"] in ("需審核", "斷詞建議"):
                 writer.writerow(dict(r, 確認台羅="", 確認漢字="", 備註=""))
+    web_words["moe700"] = load_moe700(dict_ids, by_hanji, entry_by_id)
     export_web(web_words)
     tally = Counter(r["狀態"] for r in rom_review)
     print("康軒台羅：" + "，".join(f"{k} {tally[k]}" for k in order))
@@ -845,6 +858,8 @@ def web_item(w, overrides):
     if not p:
         return None
     item = {"s": w["s"], "h": w["h"], "a": w["a"], "p": p, "k": f"{w['book']}-{w['lesson']}"}
+    if w.get("dictId") and not re.fullmatch(r"\d+\(\d+\)", str(w["a"])):
+        item["d"] = w["dictId"]  # 音檔不是辭典的（自己補錄），另外記辭典詞目 id
     alts = [x for x in (parts_of(a) for a in w.get("alt", [])) if x]
     if alts:
         item["pa"] = alts
@@ -859,6 +874,115 @@ def web_item(w, overrides):
     return item
 
 
+MOE700_JSON = ROOT / "data" / "taigi700" / "moe700.json"
+# 欠缺音檔的清單，處理方式擇一填寫後重跑：
+# 「音檔」欄：補錄的檔名（例如 custom/7，放在 static.kiantiong.com/sutiau/）
+# 「取代」欄：辭典詞目網址（https://sutian.moe.edu.tw/zh-hant/su/<id>/），改用該詞目的漢字、台羅與音檔
+MOE700_MISSING_CSV = ROOT / "data" / "taigi700" / "補錄音檔.csv"
+MOE700_BOOK, MOE700_GROUP = 100, 25  # 依官方編號每 100 號一段、每 25 號一組
+
+
+def check_moe700_audio(x, h, readings, by_hanji, audio_entry):
+    """核對辭典音檔的讀音。不符時改用辭典裡同漢字、同讀音的音檔；辭典也沒有就回傳 None（要補錄）。
+    回傳 (音檔, 說明)。"""
+    a = x.get("audioId")
+    keys = [rom_key(r) for r in readings]
+    if not a:
+        return a, ""
+    if str(a).startswith("custom/"):
+        # 補錄的是一般讀法；辭典有完全同漢字、同讀音（含輕聲）的音檔時以辭典為準，例如 遐的 hia--ê
+        for cand in by_hanji.get(h, []):
+            if cand["key"] == keys[0]:
+                return cand["a"], f"補錄音檔 {a} 改用辭典 {cand['h']} {cand['s']} 的 {cand['a']}"
+        return a, ""
+    e = audio_entry.get(a)
+    if e and e["key"] in keys:
+        return a, ""
+    # 主要讀法優先
+    for k in keys:
+        for cand in by_hanji.get(h, []):
+            if cand["key"] == k:
+                return cand["a"], f"音檔 {a} 是 {e['h']} {e['s']}，改用辭典 {cand['h']} {cand['s']} 的 {cand['a']}" if e else f"改用 {cand['a']}"
+    return None, f"原音檔 {a} 是辭典的 {e['h']} {e['s']}，讀音不符" if e else f"原音檔 {a} 不在辭典"
+
+
+def load_moe700_missing():
+    if not MOE700_MISSING_CSV.exists():
+        return {}
+    with open(MOE700_MISSING_CSV, encoding="utf-8-sig") as f:
+        return {int(r["編號"]): r for r in csv.DictReader(f) if r.get("編號")}
+
+
+def load_moe700(dict_ids, by_hanji, entry_by_id):
+    """臺灣台語推薦用字 700 字詞（data/taigi700/）。括號是可省略的部分：省略後的當主要讀法，
+    完整的與 read2 的又音都算對。辭典音檔的讀音不符時照辭典修正；沒有音檔的列進補錄清單，補上前先不收。"""
+    audio_entry = {e["a"]: e for es in by_hanji.values() for e in es}
+    filled = load_moe700_missing()
+    words, missing, fixes = [], [], []
+    for x in json.loads(MOE700_JSON.read_text(encoding="utf-8")):
+        no = x["no"]
+        book = (no - 1) // MOE700_BOOK + 1
+        group = (no - 1) % MOE700_BOOK // MOE700_GROUP + 1
+        lo = (book - 1) * MOE700_BOOK + (group - 1) * MOE700_GROUP + 1
+        readings = []
+        for r in x["read"] + x.get("read2", []):
+            for v in (drop_optional(r), nfc(re.sub(r"[()（）]", "", r))):
+                v = nfc(v)
+                if v and v not in readings:
+                    readings.append(v)
+        h = drop_optional(x["word"])
+        row = filled.get(no, {})
+        m = re.search(r"/su/(\d+)", row.get("取代") or "")
+        replaced = entry_by_id.get(int(m.group(1))) if m else None
+        if m and not replaced:
+            print(f"700 字表：{no} {x['word']} 的取代詞目 {m.group(1)} 不在辭典，略過")
+        if replaced and replaced["a"]:
+            # 用指定的辭典詞目取代原條目（例如 微 → 稀微）
+            fixes.append(f"{no} {x['word']} {readings[0]}：取代為 {replaced['h']} {replaced['s']}（{replaced['a']}）")
+            missing.append(dict(row, 編號=no))
+            words.append({
+                "book": book, "bookName": f"{(book - 1) * MOE700_BOOK + 1}～{book * MOE700_BOOK}",
+                "lesson": group, "lessonName": f"{lo}～{lo + MOE700_GROUP - 1}", "topic": "",
+                "h": replaced["h"], "s": replaced["s"], "alt": [], "a": replaced["a"],
+                "dictId": int(m.group(1)), "no": no,
+            })
+            continue
+        audio, note = check_moe700_audio(x, h, readings, by_hanji, audio_entry)
+        if audio and note:
+            fixes.append(f"{no} {x['word']} {readings[0]}：{note}")
+        if not audio:
+            recorded = (row.get("音檔") or "").strip()
+            missing.append({"編號": no, "漢字": x["word"], "台羅": "／".join(x["read"]),
+                            "又音": "／".join(x.get("read2", [])), "華語": x.get("mean", ""),
+                            "原因": note or "沒有音檔", "音檔": recorded, "取代": (row.get("取代") or "").strip()})
+            if not recorded:
+                continue
+            audio = recorded
+        words.append({
+            "book": book, "bookName": f"{(book - 1) * MOE700_BOOK + 1}～{book * MOE700_BOOK}",
+            "lesson": group, "lessonName": f"{lo}～{lo + MOE700_GROUP - 1}", "topic": "",
+            "h": h, "s": readings[0], "alt": readings[1:], "a": audio,
+            "dictId": dict_ids.get((h, rom_key(readings[0]))), "no": no,
+        })
+    # 每組的主題：第一個字～最後一個字
+    by_group = defaultdict(list)
+    for w in words:
+        by_group[(w["book"], w["lesson"])].append(w)
+    for ws in by_group.values():
+        for w in ws:
+            w["topic"] = f"{ws[0]['h']}～{ws[-1]['h']}"
+    with open(MOE700_MISSING_CSV, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["編號", "漢字", "台羅", "又音", "華語", "原因", "音檔", "取代"],
+                                extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(missing)
+    for line in fixes:
+        print("700 字表音檔修正：", line)
+    todo = sum(1 for m in missing if not m.get("音檔") and not m.get("取代"))
+    print(f"700 字表：{len(words)} 詞有音檔（共 700），待補錄 {todo} → {MOE700_MISSING_CSV.relative_to(ROOT)}")
+    return words
+
+
 def export_web(web_words):
     """輸出 website/data/lists/：index.js（各詞表的冊、課與題數）與每個詞表一個檔。只收有音檔的詞。"""
     WEB_OUT.mkdir(parents=True, exist_ok=True)
@@ -869,9 +993,10 @@ def export_web(web_words):
         lessons = OrderedDict()
         for w in web_words.get(meta["id"], []):
             item = web_item(w, overrides)
-            if not item or (item["k"], item["a"]) in seen:
+            # 同一個音檔可能對到同一個詞的不同寫法（例如 遐的 hia--ê、hia ê），台羅不同就都留著
+            if not item or (item["k"], item["a"], item["s"]) in seen:
                 continue
-            seen.add((item["k"], item["a"]))
+            seen.add((item["k"], item["a"], item["s"]))
             items.append(item)
             lesson = lessons.setdefault((w["book"], w["lesson"]), {
                 "k": item["k"], "name": w["lessonName"], "topic": w["topic"],
@@ -889,6 +1014,9 @@ def export_web(web_words):
         books = OrderedDict()
         for (book, _), lesson in lessons.items():
             books.setdefault(book, {"book": book, "lessons": []})["lessons"].append(lesson)
+        for w in web_words.get(meta["id"], []):
+            if w.get("bookName") and w["book"] in books:
+                books[w["book"]]["name"] = w["bookName"]
         index["lists"].append(dict(meta, books=list(books.values()), total=len(items)))
         body = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
         (WEB_OUT / f"{meta['id']}.js").write_text(

@@ -31,6 +31,11 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
 
+  // 冊的名稱：課本是「第 N 冊」，700 字表等依編號分段的用資料裡的名稱（例如「1～100」）
+  const bookLabel = (b) => b.name || t('wordlist.book', { n: b.book });
+  // 選單裡的單位：課本是「課」，700 字表是「組」（字串 key 加 .group）
+  const unitKey = (key, list) => (list && list.unit === 'group' ? key + '.group' : key);
+
   // 每課可出題的詞數：單音節＋多音節（同一個詞不會兩邊都算）
   const lessonWords = (lesson) => lesson.n.single + lesson.n.phrase;
 
@@ -60,10 +65,17 @@
     const map = lessonLookup(list);
     const picked = wl.lessons.map((k) => map[k]).filter(Boolean);
     const books = Array.from(new Set(picked.map((p) => p.book)));
+    const named = list.books.find((b) => b.book === books[0]);
     let detail;
-    if (picked.length === 1) detail = t('wordlist.value.one', { book: picked[0].book, lesson: picked[0].lesson.name });
-    else if (books.length === 1) detail = t('wordlist.value.book', { book: books[0], n: picked.length });
-    else detail = t('wordlist.value.many', { n: picked.length });
+    if (picked.length === 1) {
+      detail = named && named.name ? picked[0].lesson.name : t('wordlist.value.one', { book: picked[0].book, lesson: picked[0].lesson.name });
+    } else if (books.length === 1 && named && named.name) {
+      detail = t('wordlist.value.named', { book: named.name, n: picked.length });
+    } else if (books.length === 1) {
+      detail = t('wordlist.value.book', { book: books[0], n: picked.length });
+    } else {
+      detail = t(unitKey('wordlist.value.many', list), { n: picked.length });
+    }
     return `${stageName(list.stage)}・${list.name}・${detail}`;
   }
 
@@ -125,8 +137,8 @@
       }).join('');
       return `<details class="wordlist-book"${pickedHere ? ' open' : ''}>
           <summary>
-            <span class="wordlist-book-name">${esc(t('wordlist.book', { n: b.book }))}</span>
-            ${pickedHere ? `<span class="wordlist-book-count">${esc(t('wordlist.book.picked', { n: pickedHere }))}</span>` : ''}
+            <span class="wordlist-book-name">${esc(bookLabel(b))}</span>
+            ${pickedHere ? `<span class="wordlist-book-count">${esc(t(unitKey('wordlist.book.picked', list), { n: pickedHere }))}</span>` : ''}
             ${ICON_CHEVRON}
           </summary>
           <div class="wordlist-book-body">
@@ -135,7 +147,7 @@
           </div>
         </details>`;
     }).join('');
-    return `<p class="review-title wordlist-section">${esc(t('wordlist.lessons'))}</p>${books}`;
+    return `<p class="review-title wordlist-section">${esc(t(unitKey('wordlist.lessons', list)))}</p>${books}`;
   }
 
   function renderSheet() {
@@ -148,7 +160,9 @@
       if (!lists.length) return;
       html += `<p class="review-title wordlist-section">${esc(stageName(stage.id))}</p>
         <div class="settings card wordlist-options" role="radiogroup" aria-label="${esc(stageName(stage.id))}">
-          ${lists.map((l) => optionRow(l.id, l.name, t('wordlist.list.desc', { books: l.books.length, n: l.total }))).join('')}
+          ${lists.map((l) => optionRow(l.id, l.name, t(unitKey('wordlist.list.desc', l), {
+            books: l.books.length, n: l.total, groups: l.books.reduce((sum, b) => sum + b.lessons.length, 0),
+          }))).join('')}
         </div>`;
     });
     const list = wordLists.find(index, draft.id);
@@ -172,8 +186,8 @@
     const picked = Array.from(draft.lessons).map((k) => map[k]).filter(Boolean);
     const words = picked.reduce((sum, p) => sum + lessonWords(p.lesson), 0);
     el.summary.textContent = picked.length
-      ? t('wordlist.summary', { lessons: picked.length, n: words })
-      : t('wordlist.summary.none');
+      ? t(unitKey('wordlist.summary', list), { lessons: picked.length, n: words })
+      : t(unitKey('wordlist.summary.none', list));
     el.done.disabled = picked.length === 0;
   }
 

@@ -188,7 +188,9 @@
     const groups = new Map();
     sel.list.books.forEach((b) => b.lessons.forEach((l) => {
       if (sel.lessons.includes(l.k)) {
-        groups.set(l.k, { key: l.k, label: `${t('wordlist.book', { n: b.book })} ${l.name}`, sub: l.topic, words: [] });
+        // 700 字表等依編號分段的，組名本身就是編號範圍
+        const label = b.name ? l.name : `${t('wordlist.book', { n: b.book })} ${l.name}`;
+        groups.set(l.k, { key: l.k, label, sub: l.topic, words: [] });
       }
     }));
     const seen = new Set();
@@ -318,7 +320,8 @@
   function openWord(w, g) {
     const { d, stats } = w;
     const rate = stats.n ? Math.round((stats.ok / stats.n) * 100) : null;
-    const dictId = String(d.a).replace(/\(.*$/, '');
+    // 自己補錄的音檔（custom/N）不是辭典編號，改用題庫另外記的詞目 id；沒有就不顯示辭典連結
+    const dictId = d.d ? String(d.d) : (/^\d+\(\d+\)$/.test(d.a) ? String(d.a).replace(/\(.*$/, '') : '');
     const units = Object.keys(stats.units).sort((x, y) => stats.units[y].at - stats.units[x].at);
 
     const unitRows = units.map((unit) => {
@@ -364,7 +367,7 @@
       <p class="review-title word-section-title">${esc(t('words.log'))}</p>
       ${logRows ? `<ul class="card word-list">${logRows}</ul>` : `<p class="word-empty">${esc(t('words.log.empty'))}</p>`}
       ${stats.legacy ? `<p class="word-note">${esc(t('words.legacy'))}</p>` : ''}
-      <a class="btn btn-outline btn-block word-dict" href="${DICT_URL}${encodeURIComponent(dictId)}/" target="_blank" rel="noopener noreferrer">${esc(t('words.dict'))}${ICON_EXTERNAL}</a>`;
+      ${dictId ? `<a class="btn btn-outline btn-block word-dict" href="${DICT_URL}${encodeURIComponent(dictId)}/" target="_blank" rel="noopener noreferrer">${esc(t('words.dict'))}${ICON_EXTERNAL}</a>` : ''}`;
 
     el.sheetBody.querySelector('.word-play').addEventListener('click', () => {
       audio.src = audioUrl(d.a);

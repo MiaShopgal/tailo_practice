@@ -27,8 +27,9 @@
   // 分組平均出題時，每組（聲調或變調規則）取詞頻最高的幾個當題庫；題庫檢查頁的「出題範圍」也依此計算
   const POOL_PER_GROUP = { tone: 50, sandhiRule: 40 };
 
+  // 辭典音檔是「4496(1)」；自己補錄的放在子資料夾，例如「custom/1」
   function audioUrl(fileName) {
-    return AUDIO_BASE + encodeURIComponent(fileName) + '.mp3';
+    return AUDIO_BASE + String(fileName).split('/').map(encodeURIComponent).join('/') + '.mp3';
   }
 
   function shuffle(list) {
