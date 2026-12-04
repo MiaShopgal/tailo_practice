@@ -1582,6 +1582,9 @@ ol.mark-order li::before {
 
 .sheet-text.is-first { margin-top: 0; }
 
+/* 說明文字下面接卡片時留一點距離 */
+.sheet-text + .card { margin-top: 10px; }
+
 .sheet-text strong { color: var(--ink); font-weight: 600; }
 
 .sheet-text .roman { font-family: var(--font-iansui); font-weight: 400; font-synthesis: none; }
