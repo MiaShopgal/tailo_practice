@@ -4,3 +4,6 @@ data/課本詞表/
 .DS_Store
 
 __pycache__/
+
+# 課本詞表產生的網站資料，出版社授權確認前不上傳
+website/data/lists/

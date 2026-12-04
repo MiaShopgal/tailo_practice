@@ -1833,3 +1833,152 @@ ol.mark-order li::before {
 .word-note { margin: -8px 2px 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 .word-dict { display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* ---------- 詞表切換 ---------- */
+
+.wordlist-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px 12px 12px;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wordlist-btn:active { background: var(--press-strong); }
+
+.wordlist-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.wordlist-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+
+.wordlist-label { color: var(--muted); font-size: 12px; }
+
+.wordlist-value { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+
+.unit-note { margin: 4px 0 0; color: var(--primary); font-size: 12px; }
+
+.practice-card.is-empty .unit-note { color: var(--wrong); }
+
+.practice-card.is-empty .practice-link { cursor: default; }
+
+.practice-card.is-empty .unit-icon,
+.practice-card.is-empty .unit-name,
+.practice-card.is-empty .unit-desc { opacity: 0.45; }
+
+.wordlist-panel { display: flex; flex-direction: column; padding-bottom: 0; }
+
+.wordlist-panel #wordListBody { flex: 1 1 auto; }
+
+.wordlist-section { margin: 18px 4px 8px; }
+
+.wordlist-options { padding: 2px 0; }
+
+.wordlist-option { width: 100%; justify-content: flex-start; text-align: left; }
+
+.wordlist-option .setting-text { display: flex; flex-direction: column; }
+
+.wordlist-radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+
+.wordlist-option[aria-checked="true"] .wordlist-radio { box-shadow: inset 0 0 0 6px var(--primary); }
+
+.wordlist-book { margin-bottom: 8px; border-radius: 14px; background: var(--card); }
+
+.wordlist-book summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.wordlist-book summary::-webkit-details-marker { display: none; }
+
+.wordlist-book-name { flex: 1; font-size: 15px; font-weight: 500; }
+
+.wordlist-book-count { color: var(--primary); font-size: 12px; }
+
+.wordlist-book summary .unit-chevron { transition: transform 0.15s ease; }
+
+.wordlist-book[open] summary .unit-chevron { transform: rotate(90deg); }
+
+.wordlist-book-body { padding: 0 12px 12px; }
+
+.wordlist-book-all {
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--press);
+  color: var(--ink-soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lesson-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+.lesson-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lesson-chip.is-active { background: var(--primary-soft); box-shadow: inset 0 0 0 1.5px var(--primary); }
+
+.lesson-chip-name { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; font-weight: 500; }
+
+.lesson-chip-name small { color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+.lesson-chip-topic { color: var(--ink-soft); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+
+.wordlist-footer {
+  position: sticky;
+  bottom: 0;
+  margin: 12px -22px 0;
+  padding: 12px 22px calc(16px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  box-shadow: 0 -1px 0 var(--line);
+}
+
+.wordlist-summary { margin: 0 0 10px; color: var(--ink-soft); font-size: 13px; text-align: center; }
+
+button.wordlist-option { color: var(--ink); }
+
+.words-wordlist-btn { margin-bottom: 14px; }
+
+.words-group-name small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 12px;
+}

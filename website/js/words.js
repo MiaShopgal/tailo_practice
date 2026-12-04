@@ -1,8 +1,10 @@
-// 單字：首頁「單字」分頁，依題庫把每個詞的學習狀況畫成格子，點一下看練習細節
+// 單字：首頁「單字」分頁，依題庫把每個詞的學習狀況畫成格子，點一下看練習細節。
+// 詞表選流行歌常用詞時分單音節、雙音節兩個題庫，依聲調或變調規則分組；選課本詞表時依冊、課分組
 (function () {
   'use strict';
 
-  const { UNITS, POOL_PER_GROUP, audioUrl, mistakes, progress, t } = window.LianTailo;
+  const { UNITS, POOL_PER_GROUP, audioUrl, mistakes, progress, settings, wordLists, t } = window.LianTailo;
+  const ALL_UNITS = Object.keys(UNITS);
 
   const DICT_URL = 'https://sutian.moe.edu.tw/zh-hant/su/';
   const MASTERED_MIN_OK = 3;
@@ -52,7 +54,8 @@
   };
 
   const audio = new Audio();
-  const state = { bank: 'single', filter: null, loaded: false, loading: null, model: null };
+  // textbook：目前顯示的課本詞表（wordLists.selected() 的結果），null 表示流行歌常用詞
+  const state = { bank: 'single', filter: null, loaded: false, loading: null, model: null, textbook: null, listKey: null };
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -87,12 +90,24 @@
     });
   }
 
+  const listKey = () => JSON.stringify(settings.get().wordList);
+
+  // 依目前的詞表載入資料；詞表換了就重新載入
   function ensureData() {
-    if (state.loaded) return Promise.resolve();
-    if (!state.loading) {
-      state.loading = Promise.all(BANKS.map((b) => (window[b.global] ? null : loadScript(b.src))))
-        .then(() => { state.loaded = true; })
-        .catch((e) => { state.loading = null; throw e; });
+    const key = listKey();
+    if (state.loaded && state.listKey === key) return Promise.resolve();
+    if (!state.loading || state.loadingKey !== key) {
+      state.loadingKey = key;
+      state.loading = wordLists.selected().then((sel) => {
+        if (sel) return sel;
+        return Promise.all(BANKS.map((b) => (window[b.global] ? null : loadScript(b.src)))).then(() => null);
+      }).then((sel) => {
+        if (state.loadingKey !== key) return;
+        if ((sel ? sel.list.id : null) !== (state.textbook ? state.textbook.list.id : null)) state.filter = null;
+        state.textbook = sel;
+        state.listKey = key;
+        state.loaded = true;
+      }).catch((e) => { state.loading = null; throw e; });
     }
     return state.loading;
   }
@@ -103,10 +118,10 @@
     return { n: m.count + (fixed ? 1 : 0), ok: fixed ? 1 : 0, last: fixed ? 1 : 0, at: Math.max(m.lastAt, m.fixedAt || 0), legacy: true };
   }
 
-  function wordStats(d, bank, prog, mistakeMap) {
+  function wordStats(d, unitList, prog, mistakeMap) {
     const p = prog[d.a];
     const units = {};
-    bank.units.forEach((unit) => {
+    unitList.forEach((unit) => {
       let s = p && p.u && p.u[unit];
       if (!s) {
         const m = mistakeMap.get(`${unit}|${d.a}`);
@@ -146,26 +161,53 @@
       if (key == null) return;
       if (!groups.has(key)) groups.set(key, { key, label: bank.label(key), words: [], pool: 0 });
       const g = groups.get(key);
-      const stats = wordStats(d, bank, prog, mistakeMap);
+      const stats = wordStats(d, bank.units, prog, mistakeMap);
       const pooled = g.pool < bank.per;
       if (pooled) g.pool++;
       if (pooled || stats.status !== 'none') g.words.push({ d, stats });
     });
     const list = Array.from(groups.values()).filter((g) => g.words.length)
       .sort((x, y) => groupOrder(x.key) - groupOrder(y.key));
+    return summarize(list, bank.id === 'double');
+  }
+
+  function summarize(list, wide) {
     const counts = { mastered: 0, learning: 0, weak: 0, none: 0 };
     list.forEach((g) => {
       g.counts = { mastered: 0, learning: 0, weak: 0, none: 0 };
       g.words.forEach((w) => { g.counts[w.stats.status]++; counts[w.stats.status]++; });
     });
     const total = list.reduce((sum, g) => sum + g.words.length, 0);
-    return { bank, groups: list, counts, total };
+    return { groups: list, counts, total, wide };
+  }
+
+  // 課本詞表：依選取的冊、課分組，每個詞的狀態算所有練習（同一個音檔在流行歌題庫練過也算）
+  function buildTextbookModel(sel) {
+    const prog = progress.all();
+    const mistakeMap = new Map(mistakes.list().map((m) => [`${m.unit}|${m.a}`, m]));
+    const groups = new Map();
+    sel.list.books.forEach((b) => b.lessons.forEach((l) => {
+      if (sel.lessons.includes(l.k)) {
+        groups.set(l.k, { key: l.k, label: `${t('wordlist.book', { n: b.book })} ${l.name}`, sub: l.topic, words: [] });
+      }
+    }));
+    const seen = new Set();
+    sel.words.forEach((d) => {
+      const g = groups.get(d.k);
+      if (!g || seen.has(`${d.k}|${d.a}`)) return;
+      seen.add(`${d.k}|${d.a}`);
+      g.words.push({ d, stats: wordStats(d, ALL_UNITS, prog, mistakeMap) });
+    });
+    return summarize(Array.from(groups.values()).filter((g) => g.words.length), true);
   }
 
   // ---------- 畫面 ----------
 
   function renderBankSwitch() {
     el.bank.textContent = '';
+    // 課本詞表不分單音節、雙音節
+    el.bank.hidden = !!state.textbook;
+    if (state.textbook) return;
     BANKS.forEach((b) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -224,11 +266,11 @@
         ? `<span class="words-bar-seg is-${s}" style="flex-grow:${g.counts[s]}"></span>` : '')).join('');
       section.innerHTML = `
         <header class="words-group-head">
-          <h2 class="words-group-name">${esc(g.label)}</h2>
+          <h2 class="words-group-name">${esc(g.label)}${g.sub ? `<small>${esc(g.sub)}</small>` : ''}</h2>
           <span class="words-group-count">${esc(t('words.group.count', { done, total: g.words.length }))}</span>
         </header>
         <div class="words-bar is-thin" aria-hidden="true">${segs}</div>
-        <div class="word-grid${model.bank.id === 'double' ? ' is-double' : ''}"></div>`;
+        <div class="word-grid${model.wide ? ' is-double' : ''}"></div>`;
       const grid = section.querySelector('.word-grid');
       words.forEach((w) => {
         const btn = document.createElement('button');
@@ -256,9 +298,14 @@
   }
 
   function render() {
+    // 詞表換了，先等資料載入
+    if (state.loaded && state.listKey !== listKey()) {
+      show();
+      return;
+    }
     renderBankSwitch();
     if (!state.loaded) return;
-    const model = buildModel(state.bank);
+    const model = state.textbook ? buildTextbookModel(state.textbook) : buildModel(state.bank);
     state.model = model;
     el.loading.hidden = true;
     el.summary.hidden = false;
@@ -341,11 +388,14 @@
   // ---------- 分頁切換 ----------
 
   function show() {
-    render();
-    if (state.loaded) return;
+    if (state.loaded && state.listKey === listKey()) {
+      render();
+      return;
+    }
     el.loading.hidden = false;
     el.loading.textContent = t('words.loading');
     el.summary.hidden = true;
+    el.groups.textContent = '';
     ensureData().then(render).catch(() => {
       el.loading.textContent = t('words.load.fail');
     });
@@ -359,4 +409,5 @@
   // 從練習頁回來、或簿仔紙有刪改時，重新整理統計
   window.addEventListener('pageshow', () => { if (active && state.loaded) render(); });
   document.addEventListener('lian-mistakes:render', () => { if (active && state.loaded) render(); });
+  document.addEventListener('lian-wordlist:change', () => { if (active) show(); });
 })();

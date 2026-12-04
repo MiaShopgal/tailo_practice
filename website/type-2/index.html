@@ -40,16 +40,13 @@
   <script src="../js/quiz-shell.js"></script>
   <script src="../js/mode-typing.js"></script>
   <script>
-    QuizShell.create(
-      {
+    LianTailo.wordLists.prepare('type-2', {
         unit: 'type-2',
         title: LianTailo.t('page.type.2'),
         data: LianTailo.sandhiData(),
         groupBy: (d) => d.rule,
         poolPerGroup: LianTailo.POOL_PER_GROUP.sandhiRule,
-      },
-      TypingMode.create()
-    );
+      }).then((cfg) => QuizShell.create(cfg, TypingMode.create()));
   </script>
 </body>
 </html>

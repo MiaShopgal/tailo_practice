@@ -30,9 +30,12 @@ from xml.etree import ElementTree as ET
 
 import pandas as pd
 
+from build_tone_data import CITATION_TONES, a_sandhi_of, load_sandhi_overrides, parse_syllable, sandhi_of
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "data" / "課本詞表"
 OUT = SRC / "產出"
+WEB_OUT = ROOT / "website" / "data" / "lists"  # 網站用的詞表（已列入 .gitignore，授權確認前不上傳）
 KAUTIAN_ODS = ROOT / "data" / "kautian.ods"
 REC_DIR = "website/audio/rec"  # 自己錄的音檔放這裡
 # 康軒台羅的人工審核結果：把產出的「康軒台羅待審核.csv」填好後放到這裡。
@@ -639,9 +642,16 @@ def match(word, by_hanji, by_key, other_reading):
 
 
 LISTS = [
-    *[{"id": f"quanhua-{n}", "publisher": "全華", "name": f"全華國中閩南語 第{c}冊", "book": n}
+    *[{"id": f"quanhua-{n}", "publisher": "全華", "name": f"全華國中閩南語 第{c}冊", "book": n, "web": "quanhua"}
       for n, c in [(1, "一"), (2, "二"), (3, "三"), (4, "四")]],
-    {"id": "kangxuan", "publisher": "康軒", "name": "康軒台語常用詞彙編"},
+    {"id": "kangxuan", "publisher": "康軒", "name": "康軒台語常用詞彙編", "web": "kangxuan"},
+]
+
+# 網站的詞表：依學習階段分組，新增出版社時在這裡加一筆，LISTS 的 web 對到這裡的 id
+WEB_STAGES = [{"id": "es", "name": "國小"}, {"id": "jh", "name": "國中"}]
+WEB_LISTS = [
+    {"id": "kangxuan", "stage": "es", "publisher": "康軒", "name": "康軒版"},
+    {"id": "quanhua", "stage": "jh", "publisher": "全華", "name": "全華版"},
 ]
 
 CATEGORY_TEXT = OrderedDict([
@@ -671,6 +681,7 @@ def main():
     recordings = OrderedDict()
     detail = []
     rom_review = []  # 康軒台羅修正紀錄
+    web_words = defaultdict(list)
 
     for meta in LISTS:
         if meta["publisher"] == "全華":
@@ -758,6 +769,7 @@ def main():
             "lessons": len(lessons), "words": out,
         }, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{meta['name']}: {n} 詞，{len(lessons)} 課，可用音檔 {ok}")
+        web_words[meta["web"]].extend(out)
 
     report += ["## 總覽", ""] + ["| " + " | ".join(r) + " |" for r in summary]
     rom_tally = Counter(r["狀態"] for r in rom_review)
@@ -810,9 +822,84 @@ def main():
         for r in rom_review:
             if r["狀態"] in ("需審核", "斷詞建議"):
                 writer.writerow(dict(r, 確認台羅="", 確認漢字="", 備註=""))
+    export_web(web_words)
     tally = Counter(r["狀態"] for r in rom_review)
     print("康軒台羅：" + "，".join(f"{k} {tally[k]}" for k in order))
     print(f"待錄音：{len(recordings)} 個；輸出在 {OUT.relative_to(ROOT)}")
+
+
+# ---------- 網站詞表 ----------
+
+def web_item(w, overrides):
+    """轉成練習頁的題目格式（同 tone-syllables.js）；沒有音檔或拆不出音節的回傳 None。
+    雙音節、無輕聲的詞另外算前字變調（sd、rule），供「選音值」使用，人工檢查結果沿用 sandhi_overrides.csv。"""
+    if not w.get("a") or not w["s"] or re.search(r"[，。,.!?]", w["h"] + w["s"]):
+        return None
+
+    def parts_of(rom):
+        syls = [strip_light(x) for x in rom_tokens(rom)[0]]
+        parts = [parse_syllable(nfc(x)) for x in syls]
+        return None if not parts or any(p is None for p in parts) else parts
+
+    p = parts_of(w["s"])
+    if not p:
+        return None
+    item = {"s": w["s"], "h": w["h"], "a": w["a"], "p": p, "k": f"{w['book']}-{w['lesson']}"}
+    alts = [x for x in (parts_of(a) for a in w.get("alt", [])) if x]
+    if alts:
+        item["pa"] = alts
+    if len(p) == 2 and " " not in w["s"] and "--" not in w["s"] and p[1][2] in CITATION_TONES:
+        (_, final1, tone1, _), (_, final2, _, _) = p
+        rule = (a_sandhi_of if final2 == "a" and w["h"].endswith("仔") else sandhi_of)(tone1, final1)
+        action, pitch, _ = overrides.get(w["a"], (None, None, ""))
+        if rule and action != "排除":
+            item.update(sd=pitch if action == "修改" else rule[0], rule=rule[1])
+            if rule[1].startswith("仔前"):
+                item["ia"] = 1
+    return item
+
+
+def export_web(web_words):
+    """輸出 website/data/lists/：index.js（各詞表的冊、課與題數）與每個詞表一個檔。只收有音檔的詞。"""
+    WEB_OUT.mkdir(parents=True, exist_ok=True)
+    overrides = load_sandhi_overrides()
+    index = {"stages": WEB_STAGES, "lists": []}
+    for meta in WEB_LISTS:
+        items, seen = [], set()
+        lessons = OrderedDict()
+        for w in web_words.get(meta["id"], []):
+            item = web_item(w, overrides)
+            if not item or (item["k"], item["a"]) in seen:
+                continue
+            seen.add((item["k"], item["a"]))
+            items.append(item)
+            lesson = lessons.setdefault((w["book"], w["lesson"]), {
+                "k": item["k"], "name": w["lessonName"], "topic": w["topic"],
+                "n": {"single": 0, "word": 0, "phrase": 0, "pair": 0}})
+            n = len(item["p"])
+            kind = lesson["n"]
+            if n == 1:
+                kind["single"] += 1
+            if 2 <= n <= 4 and " " not in item["s"]:
+                kind["word"] += 1
+            if 2 <= n <= 6:
+                kind["phrase"] += 1
+            if "sd" in item:
+                kind["pair"] += 1
+        books = OrderedDict()
+        for (book, _), lesson in lessons.items():
+            books.setdefault(book, {"book": book, "lessons": []})["lessons"].append(lesson)
+        index["lists"].append(dict(meta, books=list(books.values()), total=len(items)))
+        body = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+        (WEB_OUT / f"{meta['id']}.js").write_text(
+            "// 由 scripts/build_textbook_lists.py 產生，請勿手動修改\n"
+            "window.WORD_LISTS = window.WORD_LISTS || {};\n"
+            f"window.WORD_LISTS[{json.dumps(meta['id'])}] = {body};\n", encoding="utf-8")
+        print(f"網站詞表 {meta['name']}：{len(items)} 詞，{len(lessons)} 課")
+    (WEB_OUT / "index.js").write_text(
+        "// 由 scripts/build_textbook_lists.py 產生，請勿手動修改\n"
+        f"window.WORD_LIST_INDEX = {json.dumps(index, ensure_ascii=False, separators=(',', ':'))};\n",
+        encoding="utf-8")
 
 
 if __name__ == "__main__":

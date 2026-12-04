@@ -43,16 +43,13 @@
     (function () {
       const data = window.TONE_SYLLABLES.filter((d) => LianTailo.TONE_BY_NUMBER[d.p[0][2]]);
       const finals = Array.from(new Set(data.map((d) => d.p[0][1])));
-      QuizShell.create(
-        {
+      LianTailo.wordLists.prepare('spell-1', {
           unit: 'spell-1',
           title: LianTailo.t('page.spell.part'),
           data,
           groupBy: (d) => d.p[0][2],
           poolPerGroup: LianTailo.POOL_PER_GROUP.tone,
-        },
-        SpellingMode.create({ kind: 'part', finals })
-      );
+        }).then((cfg) => QuizShell.create(cfg, SpellingMode.create({ kind: 'part', finals })));
     })();
   </script>
 </body>

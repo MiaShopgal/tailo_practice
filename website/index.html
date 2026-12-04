@@ -46,6 +46,17 @@
     </header>
 
     <main class="home-main">
+      <button class="card wordlist-btn" data-wordlist-btn type="button" aria-haspopup="dialog" aria-controls="wordListSheet" aria-expanded="false" hidden>
+        <span class="wordlist-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v13H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H19v-3"/><path d="M8.5 8h6M8.5 11h4"/></svg>
+        </span>
+        <span class="wordlist-text">
+          <span class="wordlist-label" data-i18n="wordlist.label">詞表</span>
+          <span class="wordlist-value"></span>
+        </span>
+        <svg class="unit-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+
       <article class="practice-card card" data-type="spell">
         <a class="practice-link" href="spell-part/">
           <div class="unit-icon is-small is-spell" aria-hidden="true">k+á</div>
@@ -132,6 +143,16 @@
       <header class="tab-header">
         <h1 class="tab-title" data-i18n="tab.words">單字</h1>
       </header>
+      <button class="card wordlist-btn words-wordlist-btn" data-wordlist-btn type="button" aria-haspopup="dialog" aria-controls="wordListSheet" aria-expanded="false" hidden>
+        <span class="wordlist-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v13H5.5A1.5 1.5 0 0 0 4 18.5z"/><path d="M4 18.5A1.5 1.5 0 0 0 5.5 20H19v-3"/><path d="M8.5 8h6M8.5 11h4"/></svg>
+        </span>
+        <span class="wordlist-text">
+          <span class="wordlist-label" data-i18n="wordlist.label">詞表</span>
+          <span class="wordlist-value"></span>
+        </span>
+        <svg class="unit-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
       <div class="segmented words-bank" id="wordsBank" role="radiogroup" data-i18n-aria="words.bank.aria" aria-label="題庫"></div>
       <div class="card words-summary" id="wordsSummary" hidden></div>
       <p class="words-loading" id="wordsLoading" hidden></p>
@@ -251,6 +272,18 @@
     </div>
   </div>
 
+  <div class="sheet" id="wordListSheet" hidden>
+    <div class="sheet-panel wordlist-panel" role="dialog" aria-modal="true" aria-labelledby="wordListTitle">
+      <div class="sheet-handle"></div>
+      <h2 class="sheet-title" id="wordListTitle" data-i18n="wordlist.title">選擇詞表</h2>
+      <div id="wordListBody"></div>
+      <div class="wordlist-footer">
+        <p class="wordlist-summary" id="wordListSummary"></p>
+        <button class="btn btn-primary btn-block" id="wordListDone" type="button" data-i18n="wordlist.done">完成</button>
+      </div>
+    </div>
+  </div>
+
   <div class="sheet" id="wordSheet" hidden>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="wordSheetTitle">
       <div class="sheet-handle"></div>
@@ -275,6 +308,7 @@
   <script src="js/help.js"></script>
   <script src="js/mistakes.js"></script>
   <script src="js/words.js"></script>
+  <script src="js/word-list-picker.js"></script>
   <script>
     (function () {
       const { settings, t } = LianTailo;
@@ -316,6 +350,8 @@
             btn.setAttribute('aria-checked', String(on));
           });
         });
+        // 詞表選單依目前難度更新各練習的題數
+        document.dispatchEvent(new CustomEvent('lian-levels:apply'));
       }
 
       const notebookTab = document.getElementById('notebookTab');

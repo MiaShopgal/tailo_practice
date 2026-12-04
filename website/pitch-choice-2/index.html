@@ -40,16 +40,13 @@
   <script src="../js/quiz-shell.js"></script>
   <script src="../js/mode-pitch-choice.js"></script>
   <script>
-    QuizShell.create(
-      {
+    LianTailo.wordLists.prepare('pitch-2', {
         unit: 'pitch-2',
         title: LianTailo.t('page.pitch.2'),
         data: LianTailo.sandhiData(),
         groupBy: (d) => d.rule,
         poolPerGroup: LianTailo.POOL_PER_GROUP.sandhiRule,
-      },
-      PitchChoiceMode.create({ kind: 'sandhi' })
-    );
+      }).then((cfg) => QuizShell.create(cfg, PitchChoiceMode.create({ kind: 'sandhi' })));
   </script>
 </body>
 </html>
