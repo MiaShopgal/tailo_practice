@@ -130,7 +130,7 @@ def build_items(freq, entries, pattern, keep=lambda row: True):
 FIELD_NOTE = "s 羅馬字 h 漢字 a 音檔檔名 f 詞頻 p 各音節 [聲母, 韻母, 調號, 調符所在字母位置（-1 無調符）]"
 SANDHI_NOTE = (
     FIELD_NOTE + "\n// sd 前字變調後的音值 rule 依規則的變調記法 sd0 規則原本的音值（有人工修改時才有）"
-    "\n// rv 人工檢查結果 ok 確認 edit 修改 exclude 排除；x 為 1 表示不出題；nt 備註"
+    "\n// rv 人工檢查結果 ok 確認 edit 修改 exclude 排除；x 為 1 表示不出題；nt 備註；ia 為 1 表示仔前變調"
 )
 
 
@@ -166,6 +166,24 @@ def sandhi_of(tone: int, final: str):
     return SANDHI_RULES.get(tone)
 
 
+# 仔前變調：3→1、4h→1、7→7、8ptk→中促、8h→7，其餘同一般變調
+A_SANDHI_RULES = {
+    1: ("33", "仔前1→7"),
+    2: ("55", "仔前2→1"),
+    3: ("55", "仔前3→1"),
+    5: ("33", "仔前5→7"),
+    7: ("33", "仔前7→7"),
+}
+
+
+def a_sandhi_of(tone: int, final: str):
+    if tone == 4:
+        return ("55", "仔前4h→1") if final.endswith("h") else ("550", "仔前4ptk→高促")
+    if tone == 8:
+        return ("33", "仔前8h→7") if final.endswith("h") else ("330", "仔前8ptk→中促")
+    return A_SANDHI_RULES.get(tone)
+
+
 def load_sandhi_overrides() -> dict:
     """讀取人工檢查結果；處理欄為 確認／修改／排除，修改時以「前字變調」欄的音值為準。"""
     if not SANDHI_OVERRIDES.exists():
@@ -186,14 +204,33 @@ def load_sandhi_overrides() -> dict:
     return overrides
 
 
-def build_sandhi_items(doubles):
+def build_a_items(freq, entries):
+    """辭典中兩音節、以「仔」結尾的詞目；有歌詞詞頻的排前面。"""
+    cand = entries[(entries["hj"].str.len() == 2) & entries["hj"].str.endswith("仔")
+                   & entries["key"].str.match(DOUBLE_RE) & entries["key"].str.endswith("-á")]
+    f = freq.groupby(["hanji", "key"], as_index=False)["freq"].max()
+    merged = cand.merge(f, left_on=["hj", "key"], right_on=["hanji", "key"], how="left")
+    merged["freq"] = merged["freq"].fillna(0)
+    merged = merged.sort_values("freq", ascending=False, kind="stable").drop_duplicates("key")
+    items = []
+    for row in merged.itertuples():
+        parts = [parse_syllable(x) for x in row.key.split("-")]
+        if any(p is None for p in parts):
+            print("略過：", row.hj, row.key)
+            continue
+        items.append({"s": ud.normalize("NFC", row.key), "h": row.hj, "a": str(row.羅馬字音檔檔名),
+                      "f": int(row.freq), "p": parts, "ia": 1})
+    return items
+
+
+def build_sandhi_items(doubles, rule_of=sandhi_of):
     """每條變調規則各取詞頻最高的 SANDHI_PER_RULE 個詞，讓少見的規則也有足夠題目。"""
     overrides = load_sandhi_overrides()
     items = []
     per_rule = {}
     for it in doubles:
         (_, final1, tone1, _), (_, _, tone2, _) = it["p"]
-        rule = sandhi_of(tone1, final1)
+        rule = rule_of(tone1, final1)
         if rule is None or tone2 not in CITATION_TONES:
             continue
         per_rule[rule[1]] = per_rule.get(rule[1], 0) + 1
@@ -227,7 +264,8 @@ def main():
         keep=lambda row: row.key.split("-")[1] != "á" and not row.hanji.endswith("仔"),
     )
     write_js(OUT_DIR / "tone-words.js", "TONE_WORDS", doubles[:DOUBLE_LIMIT])
-    write_js(OUT_DIR / "sandhi-words.js", "SANDHI_WORDS", build_sandhi_items(doubles), SANDHI_NOTE)
+    write_js(OUT_DIR / "sandhi-words.js", "SANDHI_WORDS", build_sandhi_items(doubles)
+             + build_sandhi_items(build_a_items(freq, entries), a_sandhi_of), SANDHI_NOTE)
 
 
 if __name__ == "__main__":
