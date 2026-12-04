@@ -2,3 +2,5 @@
 data/課本詞表/
 
 .DS_Store
+
+__pycache__/
