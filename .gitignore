@@ -1,9 +1,6 @@
-# 出版社提供的參考資料，不公開
+# 出版社提供的原始檔（pdf、docx）與中間產出不公開；網站用的詞表（website/data/lists/）可公開
 data/課本詞表/
 
 .DS_Store
 
 __pycache__/
-
-# 課本詞表產生的網站資料，出版社授權確認前不上傳
-website/data/lists/

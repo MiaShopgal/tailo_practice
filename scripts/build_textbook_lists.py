@@ -35,7 +35,7 @@ from build_tone_data import CITATION_TONES, a_sandhi_of, load_sandhi_overrides, 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "data" / "課本詞表"
 OUT = SRC / "產出"
-WEB_OUT = ROOT / "website" / "data" / "lists"  # 網站用的詞表（已列入 .gitignore，授權確認前不上傳）
+WEB_OUT = ROOT / "website" / "data" / "lists"  # 網站用的詞表（只有漢字、台羅、音檔編號與課名，可公開）
 KAUTIAN_ODS = ROOT / "data" / "kautian.ods"
 REC_DIR = "website/audio/rec"  # 自己錄的音檔放這裡
 # 康軒台羅的人工審核結果：把產出的「康軒台羅待審核.csv」填好後放到這裡。
