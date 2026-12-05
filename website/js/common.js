@@ -161,6 +161,7 @@
   // ---------- 簿仔紙 ----------
   // 格式：{ version: 1, items: { "<單元>|<音檔檔名>": { unit, a, s, h, answer, answerPitch, expectPitch, count, firstAt, lastAt, fixedAt } } }
   // answer 為文字版的作答；音值題另存 answerPitch、expectPitch（各音節的音值陣列）以畫出音值圖
+  // deleted: { "<單元>|<音檔檔名>": 刪除時間 }：記下刪掉的題目，雲端同步時才不會被別台裝置的舊資料加回來
 
   function readMistakes() {
     try {
@@ -196,6 +197,7 @@
         lastAt: now,
         fixedAt: 0,
       };
+      if (db.deleted) delete db.deleted[key];
       writeMistakes(db);
     },
 
@@ -218,14 +220,20 @@
     remove(key) {
       const db = readMistakes();
       delete db.items[key];
+      db.deleted = Object.assign({}, db.deleted, { [key]: Date.now() });
       writeMistakes(db);
     },
 
     clear(unit) {
       const db = readMistakes();
       const units = unit == null ? null : (Array.isArray(unit) ? unit : [unit]);
+      const now = Date.now();
+      db.deleted = Object.assign({}, db.deleted);
       Object.keys(db.items).forEach((key) => {
-        if (!units || units.includes(db.items[key].unit)) delete db.items[key];
+        if (!units || units.includes(db.items[key].unit)) {
+          delete db.items[key];
+          db.deleted[key] = now;
+        }
       });
       writeMistakes(db);
     },
