@@ -662,11 +662,12 @@ LISTS = [
 
 # 網站的詞表：依學習階段分組，新增出版社時在這裡加一筆，LISTS 的 web 對到這裡的 id
 # unit：選單裡怎麼稱呼一個單位（lesson 課、group 組）
+# unverified：詞表還沒校對完，選單名稱旁會標示（尚未校對）
 WEB_STAGES = [{"id": "moe", "name": "教育部"}, {"id": "es", "name": "國小"}, {"id": "jh", "name": "國中"}]
 WEB_LISTS = [
     {"id": "moe700", "stage": "moe", "publisher": "教育部", "name": "臺灣台語推薦用字700字表", "unit": "group"},
-    {"id": "kangxuan", "stage": "es", "publisher": "康軒", "name": "康軒版"},
-    {"id": "quanhua", "stage": "jh", "publisher": "全華", "name": "全華版"},
+    {"id": "kangxuan", "stage": "es", "publisher": "康軒", "name": "康軒版", "unverified": True},
+    {"id": "quanhua", "stage": "jh", "publisher": "全華", "name": "全華版", "unverified": True},
 ]
 
 CATEGORY_TEXT = OrderedDict([

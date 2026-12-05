@@ -116,12 +116,12 @@
 
   // ---------- 選單 ----------
 
-  function optionRow(id, name, desc) {
+  function optionRow(id, name, desc, unverified) {
     const on = draft.id === id;
     return `<button type="button" class="setting-row wordlist-option" role="radio" aria-checked="${on}" data-list="${esc(id)}">
         <span class="wordlist-radio" aria-hidden="true"></span>
         <span class="setting-text">
-          <span class="setting-name">${esc(name)}</span>
+          <span class="setting-name">${esc(name)}${unverified ? `<span class="wordlist-unverified">${esc(t('wordlist.unverified'))}</span>` : ''}</span>
           <span class="setting-desc">${esc(desc)}</span>
         </span>
       </button>`;
@@ -179,7 +179,7 @@
         <div class="settings card wordlist-options" role="radiogroup" aria-label="${esc(stageName(stage.id))}">
           ${lists.map((l) => optionRow(l.id, l.name, t(unitKey('wordlist.list.desc', l), {
             books: l.books.length, n: l.total, groups: l.books.reduce((sum, b) => sum + b.lessons.length, 0),
-          }))).join('')}
+          }), l.unverified)).join('')}
         </div>`;
     });
     const list = wordLists.find(index, draft.id);

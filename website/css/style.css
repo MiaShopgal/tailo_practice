@@ -1898,6 +1898,8 @@ ol.mark-order li::before {
 
 .wordlist-option .setting-text { display: flex; flex-direction: column; }
 
+.wordlist-unverified { margin-left: 4px; color: var(--wrong); font-size: 0.85em; font-weight: normal; }
+
 .wordlist-radio {
   flex: none;
   width: 20px;
