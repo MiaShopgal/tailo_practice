@@ -434,6 +434,34 @@ def cell_text(el) -> str:
     return "".join(t.text or "" for t in el.iter(W + "t")).strip()
 
 
+def tone_vowel(base: str) -> int:
+    """台羅調號該標的位置：a > oo/o > e > 兩個 i/u 時標後面那個 > i/u > 成音節 m/n（ng 標在 n）。"""
+    low = base.lower()
+    for v in "aoe":
+        if v in low:
+            return low.index(v)
+    iu = [i for i, ch in enumerate(low) if ch in "iu"]
+    if iu:
+        return iu[-1]
+    for i, ch in enumerate(low):
+        if ch in "mn":
+            return i
+    return -1
+
+
+def fix_mark_position(rom: str) -> str:
+    """原檔偶有調號打在子音上（如 sit̍），移回該標的母音（si̍t）。"""
+    def fix(m):
+        syl = m.group(0)
+        marks = [ch for ch in syl if ud.combining(ch)]
+        base = "".join(ch for ch in syl if not ud.combining(ch))
+        if len(marks) != 1 or re.search(r"[aeiouAEIOUmnMN]" + marks[0], syl):
+            return syl
+        i = tone_vowel(base)
+        return syl if i < 0 else base[:i + 1] + marks[0] + base[i + 1:]
+    return nfc(re.sub(r"[A-Za-z̀-ͯ]+", fix, ud.normalize("NFD", rom)))
+
+
 def parse_quanhua(path: Path, book: int):
     body = ET.fromstring(zipfile.ZipFile(path).read("word/document.xml")).find(W + "body")
     # 依出現順序編號；「主題教學」也算一個單元。原檔第一冊有兩個「第一課」，照原文標示
@@ -449,7 +477,7 @@ def parse_quanhua(path: Path, book: int):
                 cells = [cell_text(tc) for tc in tr.findall(W + "tc")]
                 if len(cells) < 3 or cells[1] in ("詞語", ""):
                     continue
-                readings = expand_readings(nfc(cells[2]), len(CJK_RE.findall(cells[1])))
+                readings = expand_readings(fix_mark_position(cells[2]),len(CJK_RE.findall(cells[1])))
                 words.append({
                     "book": book, "lesson": lesson, "lessonName": label, "topic": title,
                     "h": cells[1].strip(), "s": readings[0] if readings else "",
