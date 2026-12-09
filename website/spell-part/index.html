@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#efefef">
   <title>選聲母／韻母｜練台羅</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235c8273'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white' font-family='sans-serif'%3E%C3%A1%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" rel="stylesheet">
@@ -43,16 +45,13 @@
     (function () {
       const data = window.TONE_SYLLABLES.filter((d) => LianTailo.TONE_BY_NUMBER[d.p[0][2]]);
       const finals = Array.from(new Set(data.map((d) => d.p[0][1])));
-      QuizShell.create(
-        {
+      LianTailo.wordLists.prepare('spell-1', {
           unit: 'spell-1',
           title: LianTailo.t('page.spell.part'),
           data,
           groupBy: (d) => d.p[0][2],
           poolPerGroup: LianTailo.POOL_PER_GROUP.tone,
-        },
-        SpellingMode.create({ kind: 'part', finals })
-      );
+        }).then((cfg) => QuizShell.create(cfg, SpellingMode.create({ kind: 'part', finals })));
     })();
   </script>
 </body>

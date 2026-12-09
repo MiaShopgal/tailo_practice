@@ -268,7 +268,21 @@
       return shuffle(review.concat(pickFresh(config.count - review.length, skip)));
     }
 
+    // 選的詞表在這項練習沒有適合的詞
+    function showEmpty() {
+      el.quizView.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">${t('quiz.empty.title')}</p>
+          <p class="empty-text">${t('quiz.empty.text', { name: config.wordListName || '' })}</p>
+          <a class="btn btn-outline" href="../">${t('nav.home')}</a>
+        </div>`;
+    }
+
     function startSession() {
+      if (!DATA.length) {
+        showEmpty();
+        return;
+      }
       state.items = pickItems();
       state.index = 0;
       state.score = 0;
@@ -416,6 +430,7 @@
 
       state.answered = true;
       const detail = { answer: r.answer, expect: r.expect, answerPitch: r.answerPitch, expectPitch: r.expectPitch };
+      window.LianTailo.progress.record(config.unit, item, r.ok, r.answer);
       if (r.ok) {
         state.score++;
         mistakes.markCorrect(config.unit, item);

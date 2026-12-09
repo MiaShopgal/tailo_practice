@@ -1,6 +1,7 @@
 // 「選音值」模式：看音節與漢字，從四個音值圖中選出正確的，送出後才播放音檔
 //   kind 'single'：單音節本調
 //   kind 'sandhi'：雙音節詞，前字變調、後字本調（變調音值 sd 由題庫提供，可人工修正）
+//     帶 ex 的是變調例外詞（例如主謂結構前字讀本調），sd 為前字本調、sd0 為依規則的變調
 (function () {
   'use strict';
 
@@ -35,7 +36,8 @@
 
     // 也算正確的說法（泉腔 5→3、第八調各腔調）不能當錯誤選項
     const invalid = new Set();
-    const firstOk = tone1 === 5 ? [first, '11'] : [first];
+    let firstOk = tone1 === 5 ? [first, '11'] : [first];
+    if (item.ex) firstOk = acceptedPitches(tone1);
     firstOk.forEach((f) => acceptedPitches(tone2).forEach((s) => invalid.add(keyOf([f, s]))));
 
     const picks = [];
@@ -45,6 +47,7 @@
       picks.push(option);
       return true;
     };
+    if (item.ex && item.sd0) tryAdd([item.sd0, second]); // 例外詞照規則變調
     tryAdd([citation(tone1), second]); // 忘了變調
     shuffle(FIRST_PITCHES).some((f) => tryAdd([f, second])); // 前字變錯
     shuffle(CITATIONS).some((s) => tryAdd([first, s])); // 後字錯
@@ -132,10 +135,15 @@
           const firstOk = answer[0] === correct[0];
           const secondOk = answer[1] === correct[1];
           if (firstOk) verdict = t('pitch.wrong.second');
+          else if (secondOk && item.ex) verdict = t('pitch.wrong.exception');
           else if (secondOk) verdict = answer[0] === citation(tone1) ? t('pitch.wrong.need') : t('pitch.wrong.first');
           else verdict = t('pitch.wrong.both');
         }
-        if (item.ia) {
+        if (item.ex) {
+          meta = t('pitch.meta.exception', { n: tone2 });
+          notes.push(t('note.exception.' + item.ex));
+          if (tone2 === 8) notes.push(t('note.tone8'));
+        } else if (item.ia) {
           meta = t('pitch.meta.aSandhi', { rule: sandhiRuleText(item) });
         } else {
           meta = t('pitch.meta.sandhi', { rule: sandhiRuleText(item), n: tone2 });

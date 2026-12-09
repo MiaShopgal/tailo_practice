@@ -131,7 +131,8 @@
         input.addEventListener('input', sync);
       },
       render(item) {
-        parts = item.p;
+        // pa：課本詞表的又音，打哪一種讀法都算對
+        parts = [item.p].concat(item.pa || []);
         input.disabled = false;
         input.value = '';
         window.setTimeout(() => {
@@ -147,7 +148,7 @@
       submit() {
         const typed = input.value.trim();
         if (!typed || !parts) return null;
-        const ok = tailoInputMatches(typed, parts);
+        const ok = parts.some((p) => tailoInputMatches(typed, p));
         input.disabled = true;
         return {
           ok,

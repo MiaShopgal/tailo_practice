@@ -1,0 +1,6 @@
+# 出版社提供的原始檔（pdf、docx）與中間產出不公開；網站用的詞表（website/data/lists/）可公開
+data/課本詞表/
+
+.DS_Store
+
+__pycache__/
